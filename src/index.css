@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #FCF8F9;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F4F1F2;
+  --color-line: #E8E1E3;
+  --color-line-strong: #D6CBCF;
+  --color-ink: #1D2421;
+  --color-ink-muted: #5A5C5B;
+  --color-ink-soft: #817F80;
+  --color-sage: #466B5B;
+  --color-sage-hover: #38574A;
+  --color-sage-tint: #EAF1ED;
+  --color-sage-border: #C8D9D0;
+  --color-blush: #F8E8EE;
+  --color-blush-soft: #FDF3F6;
+  --color-blush-border: #EFCFD9;
+  --color-blush-accent: #D98FA4;
+  --color-blush-ink: #9A4D65;
+  --color-danger: #B43E3E;
+  --color-danger-tint: #FDF2F2;
+  --color-amber: #8F5D14;
+  --color-amber-tint: #FCF5E8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-sage);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Smooth subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D4DDD8;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B8C4BD;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+button, a {
+  -webkit-tap-highlight-color: transparent;
+}
+

@@ -1,0 +1,19 @@
+{
+  "appId": "id.ceritaadis.app",
+  "appName": "Cerita Adis",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#FCF8F9",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "LIGHT",
+      "backgroundColor": "#FCF8F9"
+    }
+  }
+}

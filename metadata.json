@@ -1,0 +1,6 @@
+{
+  "name": "Kapsul Waktu Adis - Firebase V1",
+  "description": "Jurnal kenangan Satu Hari Satu Cerita dan pencatat jejak tempat yang pernah dikunjungi bersama Adis, tersinkronisasi real-time lewat Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

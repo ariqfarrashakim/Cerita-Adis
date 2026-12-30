@@ -1,0 +1,542 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user directory profile managed by the super user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_user", "member", "blocked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "role",
+        "createdAt",
+        "lastLoginAt"
+      ]
+    },
+    "Capsule": {
+      "title": "Capsule",
+      "description": "Private family memory capsule that stores child profile settings and controls membership access for Ayah and Mama.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "birthDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "memberUids": {
+          "type": "array"
+        },
+        "memberEmails": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "childName",
+        "birthDate",
+        "memberUids",
+        "memberEmails",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Daily journal entry or letter written by Ayah and Mama for the child.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "story": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "tag": {
+          "type": "string",
+          "enum": ["Milestone", "Lucu", "Liburan", "Kesehatan"]
+        },
+        "placeName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "placeId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "photoUrls": {
+          "type": "array"
+        },
+        "photoUrlRaw": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "photoPath": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "photoSource": {
+          "type": "string",
+          "enum": ["none", "storage", "inline", "link"]
+        },
+        "photoCompressedKb": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 700000
+        },
+        "videoPath": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "videoSource": {
+          "type": "string",
+          "enum": ["none", "storage", "inline", "link"]
+        },
+        "videoDurationSec": {
+          "type": "number"
+        },
+        "videoCompressedKb": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "date",
+        "title",
+        "story",
+        "tag",
+        "photoUrl",
+        "photoUrlRaw",
+        "photoPath",
+        "photoSource",
+        "photoCompressedKb",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt",
+        "updatedByName"
+      ]
+    },
+    "Place": {
+      "title": "Place",
+      "description": "Recorded place visited with the child, with optional Google Maps coordinates.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "placeId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Taman/Outdoor",
+            "Mall/Playground",
+            "Rumah Keluarga",
+            "Luar Kota",
+            "Klinik/RS",
+            "Kuliner"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "photoUrlRaw": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "photoPath": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "photoSource": {
+          "type": "string",
+          "enum": ["none", "storage", "inline", "link"]
+        },
+        "photoCompressedKb": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "name",
+        "city",
+        "date",
+        "category",
+        "note",
+        "photoUrl",
+        "photoUrlRaw",
+        "photoPath",
+        "photoSource",
+        "photoCompressedKb",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt",
+        "updatedByName"
+      ]
+    },
+    "GrowthRecord": {
+      "title": "GrowthRecord",
+      "description": "Child growth progress record tracking height (cm) and weight (kg) over time.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "heightCm": {
+          "type": "number"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "date",
+        "heightCm",
+        "weightKg",
+        "note",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt",
+        "updatedByName"
+      ]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Family comment posted on a story or place entry by any signed-in non-blocked member.",
+      "type": "object",
+      "properties": {
+        "entrySource": {
+          "type": "string",
+          "enum": ["story", "place"]
+        },
+        "entryId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdByPhoto": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entrySource",
+        "entryId",
+        "text",
+        "createdByUid",
+        "createdByName",
+        "createdByPhoto",
+        "createdAt"
+      ]
+    },
+    "GuestDirectory": {
+      "title": "GuestDirectory",
+      "description": "Non-PII directory pointer for read-only guest view (no emails or member lists).",
+      "type": "object",
+      "properties": {
+        "capsuleId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "birthDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["capsuleId", "childName", "birthDate", "enabled", "updatedAt"]
+    },
+    "GuestConfig": {
+      "title": "GuestConfig",
+      "description": "Owner-only guest access configuration and passcode stored privately under the capsule.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "passcode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "passcode", "updatedAt"]
+    },
+    "GuestSession": {
+      "title": "GuestSession",
+      "description": "Passcode-verified anonymous guest session granting read-only access to capsule entries.",
+      "type": "object",
+      "properties": {
+        "passcode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["passcode", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "PII-isolated user directory accessible only to each user and the super user."
+    },
+    "/guestDirectory/{directoryId}": {
+      "schema": { "$ref": "#/entities/GuestDirectory" },
+      "description": "Non-PII directory pointer readable by signed-in/anonymous clients to locate the diary for guest view."
+    },
+    "/capsules/{capsuleId}": {
+      "schema": { "$ref": "#/entities/Capsule" },
+      "description": "Private family capsules storing child profile and member access control."
+    },
+    "/capsules/{capsuleId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/GuestConfig" },
+      "description": "Owner-only private settings including guest passcode (docId: guestConfig)."
+    },
+    "/capsules/{capsuleId}/guestSessions/{sessionUid}": {
+      "schema": { "$ref": "#/entities/GuestSession" },
+      "description": "Anonymous guest session docs verified server-side against private/guestConfig."
+    },
+    "/capsules/{capsuleId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Daily diary stories (with optional photos and short video) belonging to a private family capsule."
+    },
+    "/capsules/{capsuleId}/places/{placeId}": {
+      "schema": { "$ref": "#/entities/Place" },
+      "description": "Visited places with optional map coordinates belonging to a private family capsule."
+    },
+    "/capsules/{capsuleId}/growth/{growthId}": {
+      "schema": { "$ref": "#/entities/GrowthRecord" },
+      "description": "Height and weight growth progress records for Adis."
+    },
+    "/capsules/{capsuleId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Family comments on stories and legacy places."
+    }
+  }
+}

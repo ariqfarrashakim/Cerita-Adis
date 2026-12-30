@@ -1,0 +1,2870 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kapsul Waktu Adis - Firebase V1</title>
+  <meta name="description" content="Jurnal kenangan Satu Hari Satu Cerita dan pencatat jejak tempat yang pernah dikunjungi bersama Adis, tersinkronisasi real-time lewat Firebase." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --canvas: #F9FAF9;
+      --surface: #FFFFFF;
+      --surface-subtle: #F2F5F3;
+      --line: #E3E8E5;
+      --line-strong: #CBD4CF;
+      --ink: #1D2421;
+      --ink-muted: #56635D;
+      --ink-soft: #7B8882;
+      --sage: #466B5B;
+      --sage-hover: #38574A;
+      --sage-tint: #EAF1ED;
+      --sage-border: #C8D9D0;
+      --danger: #B43E3E;
+      --danger-tint: #FDF2F2;
+      --danger-border: #F2CCCC;
+      --amber: #8F5D14;
+      --amber-tint: #FCF5E8;
+      --amber-border: #ECD9B4;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(29, 36, 33, 0.04);
+      --shadow-md: 0 10px 30px rgba(29, 36, 33, 0.08);
+      --font-display: "Fraunces", Georgia, serif;
+      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: var(--canvas);
+      color: var(--ink);
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    a {
+      color: var(--sage);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-serif {
+      font-family: var(--font-display);
+      text-wrap: balance;
+    }
+
+    .font-mono {
+      font-family: var(--font-mono);
+    }
+
+    /* Header (Desktop 3-Zone Top Bar) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      height: 60px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-decoration: none;
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+
+    .desktop-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-link {
+      background: none;
+      border: 0;
+      padding: 8px 0;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      border-bottom: 2px solid transparent;
+      transition: color 150ms ease, border-color 150ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--ink);
+    }
+
+    .nav-link.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--sage);
+    }
+
+    .topbar-cta {
+      flex-shrink: 0;
+    }
+
+    /* Bottom Mobile Nav */
+    .mobile-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .mobile-nav-btn {
+      min-height: 48px;
+      border: 0;
+      background: none;
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--ink-muted);
+      font-size: 0.7rem;
+      font-weight: 500;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .mobile-nav-btn.active {
+      color: var(--sage);
+      background: var(--sage-tint);
+      font-weight: 600;
+    }
+
+    .mobile-nav-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 80px;
+    }
+
+    .narrow {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--sage);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--sage-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--line-strong);
+      color: var(--ink);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-subtle);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-muted);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #FFFFFF;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #963131;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--danger);
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--danger-tint);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-muted);
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    /* Forms */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      font-size: 0.92rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--sage);
+      box-shadow: 0 0 0 3px var(--sage-tint);
+    }
+
+    .textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    /* Surfaces */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-pad {
+      padding: 24px;
+    }
+
+    /* Status & Sync Strip */
+    .workspace-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 28px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.85rem, 3vw, 2.5rem);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .page-meta {
+      margin-top: 8px;
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sync-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .sync-label.online { color: var(--sage); }
+    .sync-label.syncing { color: var(--amber); }
+    .sync-label.error { color: var(--danger); }
+
+    /* Filters / Segmented controls */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-subtle);
+      border-radius: 10px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(29, 36, 33, 0.08);
+    }
+
+    .search-wrap {
+      position: relative;
+      min-width: 220px;
+      flex: 1 1 220px;
+      max-width: 320px;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--ink-soft);
+      pointer-events: none;
+    }
+
+    .search-wrap .input {
+      padding-left: 36px;
+      min-height: 38px;
+      font-size: 0.86rem;
+    }
+
+    /* Timeline Stories */
+    .story-list {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .story-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    .story-card.has-photo {
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    }
+
+    .media-box {
+      position: relative;
+      background: var(--surface-subtle);
+      min-height: 220px;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+
+    .media-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 280ms ease;
+    }
+
+    .media-box:hover img {
+      transform: scale(1.02);
+    }
+
+    .media-fallback {
+      width: 100%;
+      height: 100%;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--ink-soft);
+      font-size: 0.82rem;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .story-body {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      font-size: 0.8125rem;
+      color: var(--ink-muted);
+    }
+
+    .meta-sep {
+      color: var(--line-strong);
+      user-select: none;
+    }
+
+    .entry-title {
+      margin: 8px 0 10px;
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .entry-prose {
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.7;
+      color: #2F3834;
+      white-space: pre-wrap;
+      max-width: 68ch;
+    }
+
+    .entry-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    .entry-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Places Summary & Grid */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .metric-cell {
+      padding: 18px 20px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+    }
+
+    .metric-label {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      font-weight: 600;
+      line-height: 1.1;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .place-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .place-card {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .place-media {
+      aspect-ratio: 4 / 3;
+      min-height: 0;
+    }
+
+    .place-media .media-fallback {
+      min-height: 0;
+    }
+
+    .place-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+    }
+
+    .place-title {
+      margin: 2px 0 0;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 600;
+      line-height: 1.28;
+    }
+
+    /* Compression Stats Box */
+    .compress-box {
+      border: 1px solid var(--sage-border);
+      background: var(--sage-tint);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+
+    .compress-thumb {
+      width: 88px;
+      height: 88px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--surface);
+      display: block;
+    }
+
+    .compress-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 14px;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .compress-grid strong {
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Auth / Onboarding Layout */
+    .gate-wrap {
+      max-width: 960px;
+      margin: 36px auto 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 40px;
+      align-items: stretch;
+    }
+
+    .gate-copy {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      padding: 12px 0;
+    }
+
+    .gate-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 4vw, 3.1rem);
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .gate-desc {
+      margin: 0;
+      font-size: 1rem;
+      line-height: 1.65;
+      color: var(--ink-muted);
+      max-width: 48ch;
+    }
+
+    .gate-points {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    .alert {
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      border: 1px solid transparent;
+    }
+
+    .alert-error {
+      background: var(--danger-tint);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .alert-info {
+      background: var(--sage-tint);
+      border-color: var(--sage-border);
+      color: var(--sage-hover);
+    }
+
+    .alert-warn {
+      background: var(--amber-tint);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 56px 24px;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+    }
+
+    .empty-state h3 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .empty-state p {
+      margin: 0 auto 20px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      max-width: 44ch;
+      line-height: 1.6;
+    }
+
+    /* Code Block */
+    .code-box {
+      background: #1B2320;
+      color: #E7EFEA;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 0;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(19, 26, 23, 0.48);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 620px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-panel.narrow-modal {
+      max-width: 440px;
+    }
+
+    .modal-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--surface);
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .modal-foot {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: var(--surface);
+      padding: 14px 24px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 20, 18, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lightbox img {
+      max-width: 100%;
+      max-height: 78vh;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+
+    .lightbox-caption {
+      margin-top: 14px;
+      color: #E7EFEA;
+      font-size: 0.9rem;
+      text-align: center;
+      max-width: 60ch;
+    }
+
+    .lightbox-close {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.12);
+      color: #FFFFFF;
+      font-size: 1.2rem;
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: min(92vw, 420px);
+    }
+
+    .toast {
+      background: #1D2421;
+      color: #FFFFFF;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+
+    .toast.error {
+      background: var(--danger);
+    }
+
+    /* Settings Stack */
+    .settings-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--line);
+      border: 0;
+      margin: 4px 0;
+    }
+
+    .kv-list {
+      display: grid;
+      grid-template-columns: 160px minmax(0, 1fr);
+      gap: 10px 16px;
+      font-size: 0.88rem;
+    }
+
+    .kv-key {
+      color: var(--ink-muted);
+    }
+
+    .kv-val {
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .age-preview {
+      font-size: 0.82rem;
+      color: var(--sage);
+      font-weight: 500;
+    }
+
+    .radio-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .radio-btn {
+      flex: 1 1 140px;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    .radio-btn.active {
+      border-color: var(--sage);
+      background: var(--sage-tint);
+      color: var(--sage-hover);
+      font-weight: 600;
+    }
+
+    .footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 20px 40px;
+      border-top: 1px solid var(--line);
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .google-btn {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+    }
+
+    .google-btn:hover:not(:disabled) {
+      background: var(--surface-subtle);
+    }
+
+    .or-line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+    }
+
+    .or-line::before, .or-line::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    @media (max-width: 960px) {
+      .place-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .story-card.has-photo {
+        grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+      }
+      .gate-wrap {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+        margin-top: 12px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .desktop-nav {
+        display: none;
+      }
+      .mobile-nav {
+        display: grid;
+      }
+      .container {
+        padding: 20px 16px 96px;
+      }
+      .footer {
+        padding-bottom: 92px;
+      }
+      .topbar-inner {
+        height: 54px;
+        padding: 0 16px;
+        gap: 12px;
+      }
+      .story-card.has-photo {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .media-box {
+        aspect-ratio: 16 / 10;
+        min-height: 0;
+      }
+      .media-fallback {
+        min-height: 160px;
+      }
+      .story-body {
+        padding: 18px 20px;
+      }
+      .place-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .summary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .summary-strip .metric-cell:last-child {
+        grid-column: span 2;
+      }
+      .form-grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .kv-list {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px 0;
+      }
+      .kv-key {
+        margin-top: 8px;
+      }
+      .compress-box {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .compress-thumb {
+        width: 100%;
+        height: 160px;
+      }
+      .modal-backdrop {
+        padding: 0;
+        align-items: flex-end;
+      }
+      .modal-panel {
+        max-height: 94vh;
+        border-radius: 20px 20px 0 0;
+      }
+      .toast-host {
+        bottom: 84px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" id="brandBtn">Kapsul Waktu Adis</button>
+      <nav class="desktop-nav" aria-label="Navigasi Utama">
+        <button type="button" class="nav-link active" data-tab="stories">Jurnal Cerita</button>
+        <button type="button" class="nav-link" data-tab="places">Jejak Tempat</button>
+        <button type="button" class="nav-link" data-tab="settings">Akun &amp; Firebase</button>
+      </nav>
+      <div class="topbar-cta">
+        <button type="button" class="btn btn-primary btn-sm" id="headerActionBtn">Konfigurasi</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="appRoot">
+    <div class="empty-state">
+      <h3>Memuat Kapsul Waktu Adis...</h3>
+      <p>Menyiapkan koneksi Firebase dan preferensi perangkat.</p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Kapsul Waktu Adis - Firebase V1 · Tersinkronisasi real-time lewat Cloud Firestore</span>
+    <span>Jalankan lewat http/https (bukan file://) agar Login Firebase berjalan stabil</span>
+  </footer>
+
+  <nav class="mobile-nav" aria-label="Navigasi Bawah">
+    <button type="button" class="mobile-nav-btn active" data-tab="stories">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Jurnal</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="places">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span>Tempat</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Akun</span>
+    </button>
+  </nav>
+
+  <div id="modalHost"></div>
+  <div id="lightboxHost"></div>
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy,
+      getDocs,
+      getDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+    import {
+      getStorage,
+      ref,
+      uploadBytes,
+      getDownloadURL,
+      deleteObject
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
+
+    const CONFIG_KEY = "kapsul_adis_firebase_config_v1";
+    const STORY_TAGS = ["Milestone", "Lucu", "Liburan", "Kesehatan"];
+    const PLACE_CATEGORIES = [
+      "Taman/Outdoor",
+      "Mall/Playground",
+      "Rumah Keluarga",
+      "Luar Kota",
+      "Klinik/RS",
+      "Kuliner"
+    ];
+
+    const FIRESTORE_RULES_SNIPPET = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Opsi 1: Semua akun terautentikasi di project Firebase ini
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Opsi 2 (Lebih Aman): Batasi hanya email Papa & Mama
+    // function isParent() {
+    //   return request.auth != null &&
+    //     request.auth.token.email in [
+    //       "papa@email.com",
+    //       "mama@email.com"
+    //     ];
+    // }
+
+    match /stories/{docId} {
+      allow read, write: if isSignedIn();
+    }
+    match /places/{docId} {
+      allow read, write: if isSignedIn();
+    }
+    match /settings/{docId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}`;
+
+    const STORAGE_RULES_SNIPPET = `rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{folder}/{allPaths=**} {
+      allow read, write: if request.auth != null
+        && (folder == "stories" || folder == "places")
+        && request.resource.size < 1 * 1024 * 1024;
+    }
+  }
+}`;
+
+    // Application state
+    const state = {
+      config: loadStoredConfig(),
+      fbApp: null,
+      auth: null,
+      db: null,
+      storage: null,
+      unsubs: [],
+      user: null,
+      authReady: false,
+      authMode: "login",
+      authError: "",
+      authBusy: false,
+      activeTab: "stories",
+      syncStatus: "offline", // online | syncing | error | offline
+      syncMessage: "Belum terhubung",
+      lastSyncedAt: null,
+      childSettings: {
+        childName: "Adis",
+        birthDate: "2025-12-01"
+      },
+      stories: [],
+      places: [],
+      storyTagFilter: "Semua",
+      storySearch: "",
+      placeCatFilter: "Semua",
+      placeCityFilter: "Semua",
+      placeSearch: "",
+      loadingData: false
+    };
+
+    const $ = (sel, root = document) => root.querySelector(sel);
+
+    // Safe escaping against XSS
+    function esc(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(url) {
+      if (!url) return "";
+      try {
+        const parsed = new URL(url);
+        return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+      } catch {
+        return "";
+      }
+    }
+
+    function convertDriveUrl(rawUrl) {
+      const trimmed = String(rawUrl || "").trim();
+      if (!trimmed) return "";
+      const patterns = [
+        /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/uc\?(?:.*&)?id=([a-zA-Z0-9_-]+)/
+      ];
+      for (const re of patterns) {
+        const m = trimmed.match(re);
+        if (m && m[1]) {
+          return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000`;
+        }
+      }
+      return safeUrl(trimmed);
+    }
+
+    function loadStoredConfig() {
+      try {
+        const raw = localStorage.getItem(CONFIG_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.apiKey && parsed.projectId && parsed.appId) {
+          return parsed;
+        }
+      } catch {
+        // ignore invalid storage
+      }
+      return null;
+    }
+
+    function saveStoredConfig(cfg) {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+      state.config = cfg;
+    }
+
+    function parseConfigSnippet(text) {
+      const keys = ["apiKey", "authDomain", "projectId", "storageBucket", "appId"];
+      const out = {};
+      for (const k of keys) {
+        const re = new RegExp(`["']?${k}["']?\\s*[:=]\\s*["'\`]([^"'\`]+)["'\`]`);
+        const m = String(text || "").match(re);
+        if (m && m[1]) out[k] = m[1].trim();
+      }
+      return out;
+    }
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateIndo(iso) {
+      if (!iso) return "-";
+      const parts = String(iso).split("-");
+      if (parts.length !== 3) return iso;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+    }
+
+    function calculateAgeLabel(birthISO, eventISO) {
+      if (!birthISO || !eventISO) return "";
+      const [by, bm, bd] = birthISO.split("-").map(Number);
+      const [ey, em, ed] = eventISO.split("-").map(Number);
+      const birth = new Date(by, bm - 1, bd);
+      const ev = new Date(ey, em - 1, ed);
+      if (Number.isNaN(birth.getTime()) || Number.isNaN(ev.getTime())) return "";
+      if (ev < birth) {
+        const days = Math.round((birth - ev) / 86400000);
+        return `${days} hari sebelum lahir`;
+      }
+      let years = ev.getFullYear() - birth.getFullYear();
+      let months = ev.getMonth() - birth.getMonth();
+      let days = ev.getDate() - birth.getDate();
+
+      if (days < 0) {
+        months -= 1;
+        const prevMonth = new Date(ev.getFullYear(), ev.getMonth(), 0);
+        days += prevMonth.getDate();
+      }
+      if (months < 0) {
+        years -= 1;
+        months += 12;
+      }
+
+      const parts = [];
+      if (years > 0) parts.push(`${years} thn`);
+      if (months > 0) parts.push(`${months} bln`);
+      if (days > 0 || parts.length === 0) parts.push(`${days} hr`);
+      return parts.join(" ");
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes && bytes !== 0) return "-";
+      if (bytes < 1024) return `${bytes} B`;
+      const kb = bytes / 1024;
+      if (kb < 1024) return `${kb.toFixed(1)} KB`;
+      return `${(kb / 1024).toFixed(2)} MB`;
+    }
+
+    function formatTimestamp(d) {
+      if (!d) return "Belum ada";
+      return d.toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function friendlyAuthError(err) {
+      const code = err?.code || "";
+      switch (code) {
+        case "auth/invalid-email":
+          return "Format email tidak valid.";
+        case "auth/invalid-credential":
+        case "auth/wrong-password":
+        case "auth/user-not-found":
+          return "Email atau kata sandi belum cocok.";
+        case "auth/email-already-in-use":
+          return "Email ini sudah terdaftar. Silakan pindah ke tab Masuk.";
+        case "auth/weak-password":
+          return "Kata sandi minimal 6 karakter.";
+        case "auth/popup-blocked":
+          return "Popup login Google diblokir browser. Izinkan popup atau gunakan Email/Password.";
+        case "auth/popup-closed-by-user":
+          return "Jendela login Google ditutup sebelum selesai.";
+        case "auth/unauthorized-domain":
+          return "Domain ini belum ditambahkan di Firebase Console → Authentication → Settings → Authorized domains.";
+        case "auth/operation-not-allowed":
+          return "Metode login ini belum diaktifkan di Firebase Console → Authentication → Sign-in method.";
+        default:
+          return err?.message || "Gagal memproses autentikasi.";
+      }
+    }
+
+    function showToast(message, type = "info") {
+      const host = $("#toastHost");
+      const el = document.createElement("div");
+      el.className = `toast ${type === "error" ? "error" : ""}`;
+      el.textContent = message;
+      host.appendChild(el);
+      setTimeout(() => {
+        el.remove();
+      }, 3600);
+    }
+
+    function setSyncStatus(status, message) {
+      state.syncStatus = status;
+      state.syncMessage = message;
+      if (status === "online") {
+        state.lastSyncedAt = new Date();
+      }
+      renderHeaderAndSyncOnly();
+    }
+
+    // Client-side image compression via HTML5 canvas
+    async function compressImage(file, maxDim = 800, quality = 0.65, mimeType = "image/webp") {
+      const bitmapUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("File gambar tidak dapat dibaca."));
+          el.src = bitmapUrl;
+        });
+
+        const origW = img.naturalWidth;
+        const origH = img.naturalHeight;
+        let targetW = origW;
+        let targetH = origH;
+
+        if (origW > maxDim || origH > maxDim) {
+          if (origW >= origH) {
+            targetW = maxDim;
+            targetH = Math.round((origH / origW) * maxDim);
+          } else {
+            targetH = maxDim;
+            targetW = Math.round((origW / origH) * maxDim);
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        let chosenMime = mimeType;
+        let blob = await new Promise((res) => canvas.toBlob(res, chosenMime, quality));
+        if (!blob || (chosenMime === "image/webp" && blob.type !== "image/webp")) {
+          chosenMime = "image/jpeg";
+          blob = await new Promise((res) => canvas.toBlob(res, chosenMime, quality));
+        }
+        if (!blob) throw new Error("Gagal mengompresi foto.");
+
+        const ext = chosenMime === "image/webp" ? "webp" : "jpg";
+        const previewUrl = URL.createObjectURL(blob);
+        return {
+          blob,
+          previewUrl,
+          mimeType: chosenMime,
+          ext,
+          originalSize: file.size,
+          compressedSize: blob.size,
+          originalDims: `${origW}×${origH}`,
+          compressedDims: `${targetW}×${targetH}`
+        };
+      } finally {
+        URL.revokeObjectURL(bitmapUrl);
+      }
+    }
+
+    // Clear listeners & tear down Firebase instance cleanly
+    function clearSubscriptions() {
+      state.unsubs.forEach((u) => {
+        try { u(); } catch { /* ignore */ }
+      });
+      state.unsubs = [];
+    }
+
+    async function initFirebase(cfg) {
+      clearSubscriptions();
+      if (state.fbApp) {
+        try { await deleteApp(state.fbApp); } catch { /* ignore */ }
+        state.fbApp = null;
+        state.auth = null;
+        state.db = null;
+        state.storage = null;
+      }
+      state.user = null;
+      state.stories = [];
+      state.places = [];
+      state.authError = "";
+      state.authReady = false;
+
+      if (!cfg) {
+        state.authReady = true;
+        setSyncStatus("offline", "Firebase belum dikonfigurasi");
+        render();
+        return;
+      }
+
+      try {
+        setSyncStatus("syncing", "Menghubungkan Firebase...");
+        const app = initializeApp(cfg, `kapsul-adis-${Date.now()}`);
+        state.fbApp = app;
+        state.auth = getAuth(app);
+        state.db = getFirestore(app);
+        state.storage = getStorage(app);
+
+        onAuthStateChanged(state.auth, (user) => {
+          state.user = user;
+          state.authReady = true;
+          clearSubscriptions();
+          if (user) {
+            subscribeRealtime();
+          } else {
+            state.stories = [];
+            state.places = [];
+            setSyncStatus("offline", "Silakan masuk untuk sinkronisasi");
+          }
+          render();
+        });
+      } catch (err) {
+        state.authReady = true;
+        setSyncStatus("error", "Konfigurasi Firebase tidak valid");
+        showToast("Gagal inisialisasi Firebase: " + (err?.message || ""), "error");
+        render();
+      }
+    }
+
+    function subscribeRealtime() {
+      if (!state.db || !state.user) return;
+      state.loadingData = true;
+      setSyncStatus("syncing", "Menyinkronkan data...");
+
+      const settingsRef = doc(state.db, "settings", "adis");
+      const unsubSettings = onSnapshot(
+        settingsRef,
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            state.childSettings = {
+              childName: data.childName || "Adis",
+              birthDate: data.birthDate || "2025-12-01"
+            };
+          }
+          setSyncStatus("online", "Online · Sinkron");
+          render();
+        },
+        (err) => {
+          setSyncStatus("error", "Akses ditolak / error sync");
+          showToast("Gagal memuat pengaturan: " + (err?.message || ""), "error");
+        }
+      );
+
+      const storiesQ = query(collection(state.db, "stories"), orderBy("date", "desc"));
+      const unsubStories = onSnapshot(
+        storiesQ,
+        (snap) => {
+          state.stories = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => {
+              const cmp = String(b.date || "").localeCompare(String(a.date || ""));
+              if (cmp !== 0) return cmp;
+              const ta = a.createdAt?.seconds || 0;
+              const tb = b.createdAt?.seconds || 0;
+              return tb - ta;
+            });
+          state.loadingData = false;
+          setSyncStatus("online", "Online · Sinkron");
+          render();
+        },
+        (err) => {
+          state.loadingData = false;
+          setSyncStatus("error", "Gagal membaca jurnal");
+          showToast("Firestore error (stories): " + (err?.message || ""), "error");
+          render();
+        }
+      );
+
+      const placesQ = query(collection(state.db, "places"), orderBy("date", "desc"));
+      const unsubPlaces = onSnapshot(
+        placesQ,
+        (snap) => {
+          state.places = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => {
+              const cmp = String(b.date || "").localeCompare(String(a.date || ""));
+              if (cmp !== 0) return cmp;
+              const ta = a.createdAt?.seconds || 0;
+              const tb = b.createdAt?.seconds || 0;
+              return tb - ta;
+            });
+          setSyncStatus("online", "Online · Sinkron");
+          render();
+        },
+        (err) => {
+          setSyncStatus("error", "Gagal membaca tempat");
+          showToast("Firestore error (places): " + (err?.message || ""), "error");
+          render();
+        }
+      );
+
+      state.unsubs = [unsubSettings, unsubStories, unsubPlaces];
+    }
+
+    async function manualRefresh() {
+      if (!state.db || !state.user) return;
+      setSyncStatus("syncing", "Menyegarkan...");
+      try {
+        const [setSnap, stSnap, plSnap] = await Promise.all([
+          getDoc(doc(state.db, "settings", "adis")),
+          getDocs(query(collection(state.db, "stories"), orderBy("date", "desc"))),
+          getDocs(query(collection(state.db, "places"), orderBy("date", "desc")))
+        ]);
+        if (setSnap.exists()) {
+          const d = setSnap.data();
+          state.childSettings = {
+            childName: d.childName || "Adis",
+            birthDate: d.birthDate || "2025-12-01"
+          };
+        }
+        state.stories = stSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        state.places = plSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setSyncStatus("online", "Online · Diperbarui");
+        showToast("Data berhasil disegarkan.");
+        render();
+      } catch (err) {
+        setSyncStatus("error", "Gagal menyegarkan");
+        showToast("Gagal refresh: " + (err?.message || ""), "error");
+      }
+    }
+
+    // Header & nav updates
+    function renderHeaderAndSyncOnly() {
+      const brand = $("#brandBtn");
+      if (brand) {
+        brand.textContent = `Kapsul Waktu ${state.childSettings.childName || "Adis"}`;
+      }
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+      });
+      const cta = $("#headerActionBtn");
+      if (cta) {
+        if (!state.config) {
+          cta.textContent = "Konfigurasi";
+        } else if (!state.user) {
+          cta.textContent = "Masuk";
+        } else if (state.activeTab === "places") {
+          cta.textContent = "+ Tambah Tempat";
+        } else if (state.activeTab === "stories") {
+          cta.textContent = "+ Tulis Cerita";
+        } else {
+          cta.textContent = "Segarkan";
+        }
+      }
+      const syncEl = $("#syncStatusInline");
+      if (syncEl) {
+        syncEl.className = `sync-label ${state.syncStatus}`;
+        syncEl.innerHTML = syncIconSvg(state.syncStatus) + `<span>${esc(state.syncMessage)}</span>`;
+      }
+    }
+
+    function syncIconSvg(status) {
+      if (status === "online") {
+        return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+      }
+      if (status === "syncing") {
+        return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+      }
+      if (status === "error") {
+        return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+      }
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`;
+    }
+
+    function render() {
+      renderHeaderAndSyncOnly();
+      const root = $("#appRoot");
+      if (!state.config) {
+        root.innerHTML = renderSetupGate();
+        bindSetupGateEvents();
+        return;
+      }
+      if (!state.authReady) {
+        root.innerHTML = `
+          <div class="empty-state">
+            <h3>Memeriksa sesi login...</h3>
+            <p>Menghubungkan ke project Firebase <strong>${esc(state.config.projectId)}</strong>.</p>
+          </div>`;
+        return;
+      }
+      if (!state.user) {
+        root.innerHTML = renderAuthGate();
+        bindAuthGateEvents();
+        return;
+      }
+
+      if (state.activeTab === "stories") {
+        root.innerHTML = renderStoriesView();
+        bindStoriesEvents();
+      } else if (state.activeTab === "places") {
+        root.innerHTML = renderPlacesView();
+        bindPlacesEvents();
+      } else {
+        root.innerHTML = renderSettingsView();
+        bindSettingsEvents();
+      }
+    }
+
+    function renderSetupGate() {
+      const protocolWarn = window.location.protocol === "file:"
+        ? `<div class="alert alert-warn">Kamu sedang membuka file lewat <strong>file://</strong>. Autentikasi Google dan SDK Firebase berjalan jauh lebih stabil jika dijalankan lewat server lokal (mis. <code>python -m http.server 8000</code> atau VS Code Live Server) atau hosting statis HTTPS.</div>`
+        : "";
+
+      return `
+        <section class="gate-wrap">
+          <div class="gate-copy">
+            <h1 class="gate-title">Simpan cerita kecil ${esc(state.childSettings.childName)} setiap hari.</h1>
+            <p class="gate-desc">Jurnal kenangan pribadi untuk Mama dan Papa. Foto dikompresi otomatis sebelum disimpan agar hemat kuota, dan setiap cerita langsung tersinkronisasi real-time di perangkat kalian berdua.</p>
+            <div class="gate-points">
+              <span>1. Konfigurasi Firebase disimpan aman di perangkat ini (localStorage).</span>
+              <span>2. Login Email/Password atau Google memastikan hanya keluarga yang bisa membaca.</span>
+              <span>3. Mendukung kompresi otomatis 800px (~40–100 KB) atau link foto Google Drive.</span>
+            </div>
+            ${protocolWarn}
+          </div>
+          <div class="card card-pad">
+            <h2 class="modal-title" style="margin-bottom:6px;">Konfigurasi Firebase</h2>
+            <p class="hint" style="margin:0 0 18px;">Tempel konfigurasi dari Firebase Console → Project Settings → Your apps (Web).</p>
+            ${renderConfigFormFields(null, "setup")}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderConfigFormFields(existing, prefix) {
+      const cfg = existing || {};
+      return `
+        <form id="${prefix}ConfigForm" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="field">
+            <label class="label" for="${prefix}Paste">Tempel cepat snippet firebaseConfig (opsional)</label>
+            <textarea class="textarea" id="${prefix}Paste" style="min-height:76px;font-family:var(--font-mono);font-size:0.78rem;" placeholder='const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", appId: "..." };'></textarea>
+            <span class="hint">Otomatis mengisi kolom di bawah saat kamu menempel kode dari Firebase Console.</span>
+          </div>
+          <div class="field">
+            <label class="label" for="${prefix}ApiKey">apiKey *</label>
+            <input class="input" id="${prefix}ApiKey" required value="${esc(cfg.apiKey || "")}" placeholder="AIzaSy..." />
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label" for="${prefix}AuthDomain">authDomain *</label>
+              <input class="input" id="${prefix}AuthDomain" required value="${esc(cfg.authDomain || "")}" placeholder="nama-project.firebaseapp.com" />
+            </div>
+            <div class="field">
+              <label class="label" for="${prefix}ProjectId">projectId *</label>
+              <input class="input" id="${prefix}ProjectId" required value="${esc(cfg.projectId || "")}" placeholder="nama-project" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="label" for="${prefix}StorageBucket">storageBucket</label>
+              <input class="input" id="${prefix}StorageBucket" value="${esc(cfg.storageBucket || "")}" placeholder="nama-project.firebasestorage.app" />
+            </div>
+            <div class="field">
+              <label class="label" for="${prefix}AppId">appId *</label>
+              <input class="input" id="${prefix}AppId" required value="${esc(cfg.appId || "")}" placeholder="1:123456:web:abcdef" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:6px;">
+            ${prefix === "modal" ? `<button type="button" class="btn btn-secondary" data-close-modal="1">Batal</button>` : ""}
+            <button type="submit" class="btn btn-primary">Simpan &amp; Hubungkan Firebase</button>
+          </div>
+        </form>
+      `;
+    }
+
+    function bindConfigForm(prefix, onSaved) {
+      const paste = $(`#${prefix}Paste`);
+      if (paste) {
+        paste.addEventListener("input", () => {
+          const parsed = parseConfigSnippet(paste.value);
+          if (parsed.apiKey) $(`#${prefix}ApiKey`).value = parsed.apiKey;
+          if (parsed.authDomain) $(`#${prefix}AuthDomain`).value = parsed.authDomain;
+          if (parsed.projectId) $(`#${prefix}ProjectId`).value = parsed.projectId;
+          if (parsed.storageBucket) $(`#${prefix}StorageBucket`).value = parsed.storageBucket;
+          if (parsed.appId) $(`#${prefix}AppId`).value = parsed.appId;
+        });
+      }
+      const form = $(`#${prefix}ConfigForm`);
+      if (!form) return;
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const cfg = {
+          apiKey: $(`#${prefix}ApiKey`).value.trim(),
+          authDomain: $(`#${prefix}AuthDomain`).value.trim(),
+          projectId: $(`#${prefix}ProjectId`).value.trim(),
+          storageBucket: $(`#${prefix}StorageBucket`).value.trim(),
+          appId: $(`#${prefix}AppId`).value.trim()
+        };
+        if (!cfg.apiKey || !cfg.authDomain || !cfg.projectId || !cfg.appId) {
+          showToast("Mohon lengkapi apiKey, authDomain, projectId, dan appId.", "error");
+          return;
+        }
+        saveStoredConfig(cfg);
+        if (onSaved) onSaved();
+        showToast("Konfigurasi Firebase tersimpan di perangkat ini.");
+        await initFirebase(cfg);
+      });
+    }
+
+    function bindSetupGateEvents() {
+      bindConfigForm("setup");
+    }
+
+    function renderAuthGate() {
+      const isRegister = state.authMode === "register";
+      return `
+        <section class="gate-wrap">
+          <div class="gate-copy">
+            <h1 class="gate-title">Selamat datang kembali di jurnal ${esc(state.childSettings.childName)}.</h1>
+            <p class="gate-desc">Masuk menggunakan akun keluarga untuk membaca cerita, menambahkan momen harian, dan melihat jejak perjalanan bersama ${esc(state.childSettings.childName)}.</p>
+            <div class="gate-points">
+              <span>Project aktif: <strong class="font-mono" style="font-size:0.82rem;">${esc(state.config.projectId)}</strong></span>
+              <span>Hanya pengguna terautentikasi yang dapat mengakses database.</span>
+            </div>
+            <div>
+              <button type="button" class="btn btn-secondary btn-sm" id="editCfgFromAuthBtn">Ubah Konfigurasi Firebase</button>
+            </div>
+          </div>
+          <div class="card card-pad">
+            <div class="seg-group" style="width:100%;margin-bottom:18px;">
+              <button type="button" class="seg-btn ${!isRegister ? "active" : ""}" style="flex:1;" data-auth-mode="login">Masuk</button>
+              <button type="button" class="seg-btn ${isRegister ? "active" : ""}" style="flex:1;" data-auth-mode="register">Daftar Akun</button>
+            </div>
+            ${state.authError ? `<div class="alert alert-error" style="margin-bottom:14px;">${esc(state.authError)}</div>` : ""}
+            <form id="authForm" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="field">
+                <label class="label" for="authEmail">Email</label>
+                <input class="input" id="authEmail" type="email" required autocomplete="email" placeholder="mama@email.com" />
+              </div>
+              <div class="field">
+                <label class="label" for="authPassword">Kata Sandi</label>
+                <input class="input" id="authPassword" type="password" required minlength="6" autocomplete="${isRegister ? "new-password" : "current-password"}" placeholder="Minimal 6 karakter" />
+              </div>
+              <button type="submit" class="btn btn-primary" ${state.authBusy ? "disabled" : ""}>
+                ${state.authBusy ? "Memproses..." : isRegister ? "Buat Akun Keluarga" : "Masuk dengan Email"}
+              </button>
+            </form>
+            <div class="or-line" style="margin:16px 0;">atau</div>
+            <button type="button" class="btn google-btn" id="googleSignInBtn" ${state.authBusy ? "disabled" : ""}>
+              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              <span>Lanjutkan dengan Google</span>
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    function bindAuthGateEvents() {
+      document.querySelectorAll("[data-auth-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.authMode = btn.dataset.authMode;
+          state.authError = "";
+          render();
+        });
+      });
+
+      $("#editCfgFromAuthBtn")?.addEventListener("click", openConfigModal);
+
+      $("#authForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = $("#authEmail").value.trim();
+        const pw = $("#authPassword").value;
+        state.authBusy = true;
+        state.authError = "";
+        render();
+        try {
+          if (state.authMode === "register") {
+            await createUserWithEmailAndPassword(state.auth, email, pw);
+            showToast("Akun berhasil dibuat. Selamat datang!");
+          } else {
+            await signInWithEmailAndPassword(state.auth, email, pw);
+            showToast("Berhasil masuk.");
+          }
+        } catch (err) {
+          state.authError = friendlyAuthError(err);
+        } finally {
+          state.authBusy = false;
+          render();
+        }
+      });
+
+      $("#googleSignInBtn")?.addEventListener("click", async () => {
+        state.authBusy = true;
+        state.authError = "";
+        render();
+        try {
+          const provider = new GoogleAuthProvider();
+          await signInWithPopup(state.auth, provider);
+          showToast("Berhasil masuk dengan Google.");
+        } catch (err) {
+          state.authError = friendlyAuthError(err);
+        } finally {
+          state.authBusy = false;
+          render();
+        }
+      });
+    }
+
+    function renderWorkspaceHeader(title, subtitle, showRefresh = true) {
+      return `
+        <div class="workspace-head">
+          <div>
+            <h1 class="page-title">${esc(title)}</h1>
+            <div class="page-meta">${subtitle}</div>
+          </div>
+          <div class="sync-bar">
+            <span class="sync-label ${state.syncStatus}" id="syncStatusInline">
+              ${syncIconSvg(state.syncStatus)}
+              <span>${esc(state.syncMessage)}</span>
+            </span>
+            ${showRefresh ? `<button type="button" class="btn btn-secondary btn-sm" id="manualRefreshBtn">Segarkan</button>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStoriesView() {
+      const child = state.childSettings.childName || "Adis";
+      const ageNow = calculateAgeLabel(state.childSettings.birthDate, todayISO());
+      const subtitle = `
+        <span>Satu Hari Satu Cerita</span>
+        <span class="meta-sep">·</span>
+        <span class="tabular">${state.stories.length} cerita</span>
+        ${ageNow ? `<span class="meta-sep">·</span><span>Usia hari ini: ${esc(ageNow)}</span>` : ""}
+      `;
+
+      const filtered = state.stories.filter((item) => {
+        const tagMatch = state.storyTagFilter === "Semua" || item.tag === state.storyTagFilter;
+        const q = state.storySearch.trim().toLowerCase();
+        const searchMatch = !q ||
+          String(item.title || "").toLowerCase().includes(q) ||
+          String(item.story || "").toLowerCase().includes(q) ||
+          String(item.tag || "").toLowerCase().includes(q);
+        return tagMatch && searchMatch;
+      });
+
+      const listHtml = state.loadingData
+        ? `<div class="empty-state"><h3>Memuat cerita...</h3><p>Menyinkronkan jurnal dari Cloud Firestore.</p></div>`
+        : filtered.length === 0
+          ? `<div class="empty-state">
+              <h3>${state.stories.length === 0 ? "Belum ada cerita tersimpan" : "Tidak ada cerita yang cocok"}</h3>
+              <p>${state.stories.length === 0
+                ? `Mulai tulis momen kecil ${esc(child)} hari ini—senyum pertama, kata lucu, atau surat singkat dari Mama dan Papa.`
+                : "Coba ubah filter tag atau kata kunci pencarian."}</p>
+              ${state.stories.length === 0
+                ? `<button type="button" class="btn btn-primary" id="emptyAddStoryBtn">Tulis Cerita Pertama</button>`
+                : `<button type="button" class="btn btn-secondary" id="resetStoryFilterBtn">Reset Filter</button>`}
+            </div>`
+          : `<div class="story-list">${filtered.map(renderStoryCard).join("")}</div>`;
+
+      return `
+        ${renderWorkspaceHeader(`Jurnal ${child}`, subtitle)}
+        <div class="toolbar">
+          <div class="seg-group" role="tablist" aria-label="Filter Tag Cerita">
+            ${["Semua", ...STORY_TAGS].map((tag) => `
+              <button type="button" class="seg-btn ${state.storyTagFilter === tag ? "active" : ""}" data-story-tag="${esc(tag)}">${esc(tag)}</button>
+            `).join("")}
+          </div>
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="input" id="storySearchInput" placeholder="Cari judul atau cerita..." value="${esc(state.storySearch)}" />
+          </div>
+        </div>
+        ${listHtml}
+      `;
+    }
+
+    function renderStoryCard(item) {
+      const photo = safeUrl(item.photoUrl);
+      const age = calculateAgeLabel(state.childSettings.birthDate, item.date);
+      const author = item.createdByEmail || item.createdBy || "Orang tua";
+      return `
+        <article class="card story-card ${photo ? "has-photo" : ""}">
+          ${photo ? `
+            <div class="media-box" data-lightbox-src="${esc(photo)}" data-lightbox-title="${esc(item.title)}" data-lightbox-sub="${esc(formatDateIndo(item.date))}">
+              <img src="${esc(photo)}" alt="${esc(item.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+              <div class="media-fallback" style="display:none;">Foto tidak dapat dimuat</div>
+            </div>
+          ` : ""}
+          <div class="story-body">
+            <div>
+              <div class="meta-row">
+                <span class="tabular">${esc(formatDateIndo(item.date))}</span>
+                ${age ? `<span class="meta-sep">·</span><span>${esc(age)}</span>` : ""}
+                <span class="meta-sep">·</span>
+                <span>${esc(item.tag || "Cerita")}</span>
+              </div>
+              <h2 class="entry-title">${esc(item.title)}</h2>
+              <p class="entry-prose">${esc(item.story)}</p>
+            </div>
+            <div class="entry-footer">
+              <span>Ditulis oleh ${esc(author)}${item.photoSource === "link" ? " · Link eksternal" : item.photoCompressedKb ? ` · Foto ${esc(item.photoCompressedKb)} KB` : ""}</span>
+              <div class="entry-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-edit-story="${esc(item.id)}">Edit</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" data-delete-story="${esc(item.id)}">Hapus</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function bindStoriesEvents() {
+      $("#manualRefreshBtn")?.addEventListener("click", manualRefresh);
+      $("#emptyAddStoryBtn")?.addEventListener("click", () => openStoryModal(null));
+      $("#resetStoryFilterBtn")?.addEventListener("click", () => {
+        state.storyTagFilter = "Semua";
+        state.storySearch = "";
+        render();
+      });
+
+      document.querySelectorAll("[data-story-tag]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.storyTagFilter = btn.dataset.storyTag;
+          render();
+        });
+      });
+
+      const search = $("#storySearchInput");
+      search?.addEventListener("input", () => {
+        state.storySearch = search.value;
+        const pos = search.selectionStart;
+        render();
+        const next = $("#storySearchInput");
+        if (next) {
+          next.focus();
+          next.setSelectionRange(pos, pos);
+        }
+      });
+
+      document.querySelectorAll("[data-edit-story]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = state.stories.find((s) => s.id === btn.dataset.editStory);
+          if (item) openStoryModal(item);
+        });
+      });
+
+      document.querySelectorAll("[data-delete-story]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = state.stories.find((s) => s.id === btn.dataset.deleteStory);
+          if (item) confirmDelete("stories", item);
+        });
+      });
+
+      bindLightboxTriggers();
+    }
+
+    function renderPlacesView() {
+      const child = state.childSettings.childName || "Adis";
+      const cities = [...new Set(state.places.map((p) => String(p.city || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      const filtered = state.places.filter((item) => {
+        const catMatch = state.placeCatFilter === "Semua" || item.category === state.placeCatFilter;
+        const cityMatch = state.placeCityFilter === "Semua" || String(item.city || "").trim() === state.placeCityFilter;
+        const q = state.placeSearch.trim().toLowerCase();
+        const searchMatch = !q ||
+          String(item.name || "").toLowerCase().includes(q) ||
+          String(item.city || "").toLowerCase().includes(q) ||
+          String(item.note || "").toLowerCase().includes(q);
+        return catMatch && cityMatch && searchMatch;
+      });
+
+      const subtitle = `<span>Catatan lokasi yang pernah dikunjungi bersama ${esc(child)}</span>`;
+
+      const listHtml = filtered.length === 0
+        ? `<div class="empty-state">
+            <h3>${state.places.length === 0 ? "Belum ada jejak tempat" : "Tidak ada tempat yang cocok"}</h3>
+            <p>${state.places.length === 0
+              ? `Catat taman, rumah keluarga, klinik, atau kota pertama yang dikunjungi bersama ${esc(child)}.`
+              : "Coba ubah filter kategori, kota, atau pencarian."}</p>
+            ${state.places.length === 0
+              ? `<button type="button" class="btn btn-primary" id="emptyAddPlaceBtn">Tambah Tempat Pertama</button>`
+              : `<button type="button" class="btn btn-secondary" id="resetPlaceFilterBtn">Reset Filter</button>`}
+          </div>`
+        : `<div class="place-grid">${filtered.map(renderPlaceCard).join("")}</div>`;
+
+      return `
+        ${renderWorkspaceHeader("Jejak Tempat", subtitle)}
+        <div class="summary-strip">
+          <div class="metric-cell">
+            <div class="metric-label">Total Tempat</div>
+            <div class="metric-value">${state.places.length}</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Total Kota</div>
+            <div class="metric-value">${cities.length}</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Ditampilkan</div>
+            <div class="metric-value">${filtered.length}</div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+            <select class="select" id="placeCatSelect" style="width:auto;min-width:170px;min-height:38px;font-size:0.86rem;">
+              <option value="Semua">Semua Kategori</option>
+              ${PLACE_CATEGORIES.map((c) => `<option value="${esc(c)}" ${state.placeCatFilter === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+            </select>
+            <select class="select" id="placeCitySelect" style="width:auto;min-width:160px;min-height:38px;font-size:0.86rem;">
+              <option value="Semua">Semua Kota</option>
+              ${cities.map((c) => `<option value="${esc(c)}" ${state.placeCityFilter === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="input" id="placeSearchInput" placeholder="Cari nama tempat atau catatan..." value="${esc(state.placeSearch)}" />
+          </div>
+        </div>
+        ${listHtml}
+      `;
+    }
+
+    function renderPlaceCard(item) {
+      const photo = safeUrl(item.photoUrl);
+      const age = calculateAgeLabel(state.childSettings.birthDate, item.date);
+      return `
+        <article class="card place-card">
+          ${photo ? `
+            <div class="media-box place-media" data-lightbox-src="${esc(photo)}" data-lightbox-title="${esc(item.name)}" data-lightbox-sub="${esc(item.city)} · ${esc(formatDateIndo(item.date))}">
+              <img src="${esc(photo)}" alt="${esc(item.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+              <div class="media-fallback" style="display:none;">Foto tidak dapat dimuat</div>
+            </div>
+          ` : ""}
+          <div class="place-body">
+            <div class="meta-row">
+              <span>${esc(item.category || "Tempat")}</span>
+              <span class="meta-sep">·</span>
+              <span>${esc(item.city || "-")}</span>
+            </div>
+            <h2 class="place-title">${esc(item.name)}</h2>
+            <div class="meta-row">
+              <span class="tabular">${esc(formatDateIndo(item.date))}</span>
+              ${age ? `<span class="meta-sep">·</span><span>${esc(age)}</span>` : ""}
+            </div>
+            ${item.note ? `<p class="entry-prose" style="font-size:0.88rem;line-height:1.58;">${esc(item.note)}</p>` : ""}
+            <div class="entry-footer" style="margin-top:auto;">
+              <span>${esc(item.createdByEmail || "Orang tua")}</span>
+              <div class="entry-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-edit-place="${esc(item.id)}">Edit</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" data-delete-place="${esc(item.id)}">Hapus</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function bindPlacesEvents() {
+      $("#manualRefreshBtn")?.addEventListener("click", manualRefresh);
+      $("#emptyAddPlaceBtn")?.addEventListener("click", () => openPlaceModal(null));
+      $("#resetPlaceFilterBtn")?.addEventListener("click", () => {
+        state.placeCatFilter = "Semua";
+        state.placeCityFilter = "Semua";
+        state.placeSearch = "";
+        render();
+      });
+
+      $("#placeCatSelect")?.addEventListener("change", (e) => {
+        state.placeCatFilter = e.target.value;
+        render();
+      });
+      $("#placeCitySelect")?.addEventListener("change", (e) => {
+        state.placeCityFilter = e.target.value;
+        render();
+      });
+
+      const search = $("#placeSearchInput");
+      search?.addEventListener("input", () => {
+        state.placeSearch = search.value;
+        const pos = search.selectionStart;
+        render();
+        const next = $("#placeSearchInput");
+        if (next) {
+          next.focus();
+          next.setSelectionRange(pos, pos);
+        }
+      });
+
+      document.querySelectorAll("[data-edit-place]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = state.places.find((p) => p.id === btn.dataset.editPlace);
+          if (item) openPlaceModal(item);
+        });
+      });
+
+      document.querySelectorAll("[data-delete-place]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = state.places.find((p) => p.id === btn.dataset.deletePlace);
+          if (item) confirmDelete("places", item);
+        });
+      });
+
+      bindLightboxTriggers();
+    }
+
+    function renderSettingsView() {
+      const child = state.childSettings;
+      const ageNow = calculateAgeLabel(child.birthDate, todayISO());
+      return `
+        <div class="narrow">
+          ${renderWorkspaceHeader("Akun & Firebase", "<span>Pengaturan bersama untuk Papa dan Mama</span>")}
+          <div class="settings-stack">
+            <section class="card card-pad">
+              <h2 class="modal-title" style="margin-bottom:14px;">Profil Anak (Tersinkronisasi)</h2>
+              <p class="hint" style="margin:0 0 16px;">Disimpan di Firestore dokumen <code>settings/adis</code> sehingga umur otomatis seragam di semua perangkat.</p>
+              <form id="childSettingsForm" style="display:flex;flex-direction:column;gap:14px;">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label class="label" for="settingChildName">Nama Anak</label>
+                    <input class="input" id="settingChildName" required value="${esc(child.childName)}" />
+                  </div>
+                  <div class="field">
+                    <label class="label" for="settingBirthDate">Tanggal Lahir</label>
+                    <input class="input" id="settingBirthDate" type="date" required value="${esc(child.birthDate)}" />
+                  </div>
+                </div>
+                <div class="meta-row" style="justify-content:space-between;">
+                  <span class="age-preview" id="settingAgePreview">${ageNow ? `Usia saat ini: ${esc(ageNow)}` : ""}</span>
+                  <button type="submit" class="btn btn-primary">Simpan Profil Anak</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="modal-title" style="margin-bottom:14px;">Akun Pengguna</h2>
+              <div class="kv-list" style="margin-bottom:18px;">
+                <span class="kv-key">Email Login</span>
+                <span class="kv-val">${esc(state.user?.email || "-")}</span>
+                <span class="kv-key">UID</span>
+                <span class="kv-val font-mono" style="font-size:0.8rem;">${esc(state.user?.uid || "-")}</span>
+                <span class="kv-key">Sinkronisasi Terakhir</span>
+                <span class="kv-val tabular">${esc(formatTimestamp(state.lastSyncedAt))}</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <button type="button" class="btn btn-secondary" id="settingsRefreshBtn">Refresh Data Manual</button>
+                <button type="button" class="btn btn-danger-ghost" id="logoutBtn">Keluar (Logout)</button>
+              </div>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="modal-title" style="margin-bottom:14px;">Koneksi Firebase Perangkat Ini</h2>
+              <div class="kv-list" style="margin-bottom:18px;">
+                <span class="kv-key">Project ID</span>
+                <span class="kv-val font-mono" style="font-size:0.82rem;">${esc(state.config?.projectId || "-")}</span>
+                <span class="kv-key">Auth Domain</span>
+                <span class="kv-val font-mono" style="font-size:0.82rem;">${esc(state.config?.authDomain || "-")}</span>
+                <span class="kv-key">Storage Bucket</span>
+                <span class="kv-val font-mono" style="font-size:0.82rem;">${esc(state.config?.storageBucket || "Tidak diisi")}</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <button type="button" class="btn btn-secondary" id="editConfigBtn">Ubah Konfigurasi</button>
+                <button type="button" class="btn btn-danger-ghost" id="clearConfigBtn">Reset Config Lokal</button>
+              </div>
+            </section>
+
+            <section class="card card-pad">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
+                <h2 class="modal-title">Panduan Firestore Security Rules</h2>
+                <button type="button" class="btn btn-secondary btn-sm" id="copyRulesBtn">Salin Rules</button>
+              </div>
+              <p class="hint" style="margin:0 0 12px;">Tempel di Firebase Console → Firestore Database → Rules agar hanya pengguna yang sudah login (atau hanya email Papa &amp; Mama) yang bisa membaca dan menulis data.</p>
+              <pre class="code-box">${esc(FIRESTORE_RULES_SNIPPET)}</pre>
+              <hr class="divider" style="margin:18px 0;" />
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
+                <h3 style="margin:0;font-size:0.95rem;font-weight:600;">Firebase Storage Rules (Maks 1 MB / foto)</h3>
+                <button type="button" class="btn btn-secondary btn-sm" id="copyStorageRulesBtn">Salin Rules</button>
+              </div>
+              <pre class="code-box">${esc(STORAGE_RULES_SNIPPET)}</pre>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindSettingsEvents() {
+      $("#manualRefreshBtn")?.addEventListener("click", manualRefresh);
+      $("#settingsRefreshBtn")?.addEventListener("click", manualRefresh);
+
+      const bdInput = $("#settingBirthDate");
+      bdInput?.addEventListener("input", () => {
+        const label = calculateAgeLabel(bdInput.value, todayISO());
+        const out = $("#settingAgePreview");
+        if (out) out.textContent = label ? `Usia saat ini: ${label}` : "";
+      });
+
+      $("#childSettingsForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const childName = $("#settingChildName").value.trim() || "Adis";
+        const birthDate = $("#settingBirthDate").value;
+        try {
+          await setDoc(doc(state.db, "settings", "adis"), {
+            childName,
+            birthDate,
+            updatedAt: serverTimestamp(),
+            updatedBy: state.user.email || state.user.uid
+          }, { merge: true });
+          showToast("Profil anak disimpan & tersinkronisasi.");
+        } catch (err) {
+          showToast("Gagal menyimpan pengaturan: " + (err?.message || ""), "error");
+        }
+      });
+
+      $("#logoutBtn")?.addEventListener("click", async () => {
+        await signOut(state.auth);
+        showToast("Berhasil keluar.");
+      });
+
+      $("#editConfigBtn")?.addEventListener("click", openConfigModal);
+
+      $("#clearConfigBtn")?.addEventListener("click", () => {
+        openConfirmModal({
+          title: "Reset Konfigurasi Firebase?",
+          message: "Konfigurasi hanya dihapus dari browser perangkat ini. Data di cloud Firestore tetap aman.",
+          confirmText: "Reset Konfigurasi",
+          onConfirm: async () => {
+            localStorage.removeItem(CONFIG_KEY);
+            state.config = null;
+            await initFirebase(null);
+            showToast("Konfigurasi lokal dihapus.");
+          }
+        });
+      });
+
+      $("#copyRulesBtn")?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(FIRESTORE_RULES_SNIPPET);
+          showToast("Firestore Rules disalin.");
+        } catch {
+          showToast("Tidak dapat menyalin otomatis.", "error");
+        }
+      });
+
+      $("#copyStorageRulesBtn")?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(STORAGE_RULES_SNIPPET);
+          showToast("Storage Rules disalin.");
+        } catch {
+          showToast("Tidak dapat menyalin otomatis.", "error");
+        }
+      });
+    }
+
+    // Modal helpers
+    function closeModal() {
+      $("#modalHost").innerHTML = "";
+    }
+
+    function openConfigModal() {
+      $("#modalHost").innerHTML = `
+        <div class="modal-backdrop" id="modalBackdrop">
+          <div class="modal-panel" role="dialog" aria-modal="true">
+            <div class="modal-head">
+              <h2 class="modal-title">Konfigurasi Firebase</h2>
+              <button type="button" class="icon-btn" data-close-modal="1" aria-label="Tutup">✕</button>
+            </div>
+            <div class="modal-body">
+              ${renderConfigFormFields(state.config, "modal")}
+            </div>
+          </div>
+        </div>
+      `;
+      bindModalClose();
+      bindConfigForm("modal", closeModal);
+    }
+
+    function bindModalClose() {
+      document.querySelectorAll("[data-close-modal]").forEach((el) => {
+        el.addEventListener("click", closeModal);
+      });
+      $("#modalBackdrop")?.addEventListener("click", (e) => {
+        if (e.target.id === "modalBackdrop") closeModal();
+      });
+    }
+
+    function openConfirmModal({ title, message, confirmText = "Hapus", onConfirm }) {
+      $("#modalHost").innerHTML = `
+        <div class="modal-backdrop" id="modalBackdrop">
+          <div class="modal-panel narrow-modal" role="dialog" aria-modal="true">
+            <div class="modal-head">
+              <h2 class="modal-title">${esc(title)}</h2>
+              <button type="button" class="icon-btn" data-close-modal="1" aria-label="Tutup">✕</button>
+            </div>
+            <div class="modal-body">
+              <p class="entry-prose" style="font-size:0.92rem;">${esc(message)}</p>
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn btn-secondary" data-close-modal="1">Batal</button>
+              <button type="button" class="btn btn-danger" id="confirmActionBtn">${esc(confirmText)}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      bindModalClose();
+      $("#confirmActionBtn")?.addEventListener("click", async () => {
+        const btn = $("#confirmActionBtn");
+        btn.disabled = true;
+        btn.textContent = "Memproses...";
+        await onConfirm();
+        closeModal();
+      });
+    }
+
+    function confirmDelete(colName, item) {
+      const label = colName === "stories" ? item.title : item.name;
+      openConfirmModal({
+        title: `Hapus "${label}"?`,
+        message: item.photoPath
+          ? "Catatan dan foto terkompresi terkait di Firebase Storage akan dihapus permanen."
+          : "Catatan ini akan dihapus permanen dari Cloud Firestore.",
+        confirmText: "Ya, Hapus",
+        onConfirm: async () => {
+          try {
+            await deleteDoc(doc(state.db, colName, item.id));
+            if (item.photoPath && state.storage) {
+              try { await deleteObject(ref(state.storage, item.photoPath)); } catch { /* ignore */ }
+            }
+            showToast("Data berhasil dihapus.");
+          } catch (err) {
+            showToast("Gagal menghapus: " + (err?.message || ""), "error");
+          }
+        }
+      });
+    }
+
+    // Shared photo editor block for Story and Place modals
+    function openEntryModal({ type, item }) {
+      const isStory = type === "story";
+      const isEdit = Boolean(item);
+      const child = state.childSettings.childName || "Adis";
+
+      let photoMode = item?.photoSource || "none";
+      if (!item?.photoSource && item?.photoUrl) photoMode = "link";
+      let compressed = null;
+      let removeExistingPhoto = false;
+
+      const existingPhoto = safeUrl(item?.photoUrl);
+
+      $("#modalHost").innerHTML = `
+        <div class="modal-backdrop" id="modalBackdrop">
+          <div class="modal-panel" role="dialog" aria-modal="true">
+            <div class="modal-head">
+              <h2 class="modal-title">${isStory ? (isEdit ? "Edit Cerita" : "Tulis Cerita Baru") : (isEdit ? "Edit Jejak Tempat" : "Tambah Jejak Tempat")}</h2>
+              <button type="button" class="icon-btn" data-close-modal="1" aria-label="Tutup">✕</button>
+            </div>
+            <form id="entryForm" style="display:contents;">
+              <div class="modal-body">
+                ${isStory ? `
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label class="label" for="entryDate">Tanggal Momen *</label>
+                      <input class="input" id="entryDate" type="date" required value="${esc(item?.date || todayISO())}" />
+                      <span class="age-preview" id="modalAgePreview"></span>
+                    </div>
+                    <div class="field">
+                      <label class="label" for="entryTag">Tag *</label>
+                      <select class="select" id="entryTag">
+                        ${STORY_TAGS.map((t) => `<option value="${esc(t)}" ${(item?.tag || "Milestone") === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="entryTitle">Judul Momen *</label>
+                    <input class="input" id="entryTitle" required placeholder="Misal: Pertama kali panggil Mama" value="${esc(item?.title || "")}" />
+                  </div>
+                  <div class="field">
+                    <label class="label" for="entryStory">Cerita / Surat dari Mama &amp; Papa *</label>
+                    <textarea class="textarea" id="entryStory" required placeholder="Tuliskan cerita hari ini untuk dibaca ${esc(child)} nanti...">${esc(item?.story || "")}</textarea>
+                  </div>
+                ` : `
+                  <div class="field">
+                    <label class="label" for="entryName">Nama Tempat *</label>
+                    <input class="input" id="entryName" required placeholder="Misal: Taman Kota Bandung" value="${esc(item?.name || "")}" />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label class="label" for="entryCity">Kota / Lokasi *</label>
+                      <input class="input" id="entryCity" required placeholder="Misal: Bandung" value="${esc(item?.city || "")}" />
+                    </div>
+                    <div class="field">
+                      <label class="label" for="entryDate">Tanggal Kunjungan *</label>
+                      <input class="input" id="entryDate" type="date" required value="${esc(item?.date || todayISO())}" />
+                      <span class="age-preview" id="modalAgePreview"></span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="entryCategory">Kategori *</label>
+                    <select class="select" id="entryCategory">
+                      ${PLACE_CATEGORIES.map((c) => `<option value="${esc(c)}" ${(item?.category || "Taman/Outdoor") === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="entryNote">Catatan Singkat (Reaksi ${esc(child)})</label>
+                    <textarea class="textarea" id="entryNote" style="min-height:92px;" placeholder="Misal: Senang sekali melihat air mancur dan merangkak di rumput...">${esc(item?.note || "")}</textarea>
+                  </div>
+                `}
+
+                <hr class="divider" />
+
+                <div class="field">
+                  <label class="label">Foto Kenangan (Opsional)</label>
+                  <div class="radio-row">
+                    <button type="button" class="radio-btn ${photoMode === "none" ? "active" : ""}" data-photo-mode="none">Tanpa Foto</button>
+                    <button type="button" class="radio-btn ${photoMode === "storage" ? "active" : ""}" data-photo-mode="storage">Upload Terkompresi</button>
+                    <button type="button" class="radio-btn ${photoMode === "link" ? "active" : ""}" data-photo-mode="link">Link Eksternal</button>
+                  </div>
+                </div>
+
+                ${existingPhoto ? `
+                  <div id="existingPhotoBanner" class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                    <span>Foto tersimpan saat ini akan dipertahankan kecuali diganti.</span>
+                    <button type="button" class="btn btn-danger-ghost btn-sm" id="removeExistingPhotoBtn">Hapus Foto</button>
+                  </div>
+                ` : ""}
+
+                <div id="photoStoragePanel" class="${photoMode === "storage" ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:12px;">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label class="label" for="photoFileInput">Pilih Foto</label>
+                      <input class="input" id="photoFileInput" type="file" accept="image/*" style="padding:7px 10px;" />
+                    </div>
+                    <div class="field">
+                      <label class="label" for="photoFormatSelect">Format Kompresi (800px · Q 0.65)</label>
+                      <select class="select" id="photoFormatSelect">
+                        <option value="image/webp">WebP (paling hemat)</option>
+                        <option value="image/jpeg">JPEG (kompatibilitas luas)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="compressPreviewHost"></div>
+                </div>
+
+                <div id="photoLinkPanel" class="${photoMode === "link" ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="field">
+                    <label class="label" for="photoLinkInput">URL Foto / Link Google Drive</label>
+                    <input class="input" id="photoLinkInput" type="url" placeholder="https://drive.google.com/file/d/.../view" value="${item?.photoSource === "link" ? esc(item.photoUrlRaw || item.photoUrl || "") : ""}" />
+                    <span class="hint">Link Google Drive otomatis dikonversi agar bisa tampil. Pastikan akses berbagi diset ke "Siapa saja yang memiliki link".</span>
+                  </div>
+                </div>
+
+                <div id="modalErrorHost"></div>
+              </div>
+              <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close-modal="1">Batal</button>
+                <button type="submit" class="btn btn-primary" id="saveEntryBtn">${isEdit ? "Simpan Perubahan" : "Simpan ke Firebase"}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      bindModalClose();
+
+      const updateAgeHint = () => {
+        const d = $("#entryDate")?.value;
+        const label = calculateAgeLabel(state.childSettings.birthDate, d);
+        const out = $("#modalAgePreview");
+        if (out) out.textContent = label ? `Usia ${child}: ${label}` : "";
+      };
+      updateAgeHint();
+      $("#entryDate")?.addEventListener("input", updateAgeHint);
+
+      document.querySelectorAll("[data-photo-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          photoMode = btn.dataset.photoMode;
+          document.querySelectorAll("[data-photo-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+          $("#photoStoragePanel")?.classList.toggle("hidden", photoMode !== "storage");
+          $("#photoLinkPanel")?.classList.toggle("hidden", photoMode !== "link");
+        });
+      });
+
+      $("#removeExistingPhotoBtn")?.addEventListener("click", () => {
+        removeExistingPhoto = true;
+        photoMode = "none";
+        document.querySelectorAll("[data-photo-mode]").forEach((b) => b.classList.toggle("active", b.dataset.photoMode === "none"));
+        $("#photoStoragePanel")?.classList.add("hidden");
+        $("#photoLinkPanel")?.classList.add("hidden");
+        const banner = $("#existingPhotoBanner");
+        if (banner) banner.innerHTML = `<span>Foto lama akan dihapus saat disimpan.</span>`;
+      });
+
+      const runCompress = async () => {
+        const fileInput = $("#photoFileInput");
+        const file = fileInput?.files?.[0];
+        if (!file) return;
+        const format = $("#photoFormatSelect").value;
+        const host = $("#compressPreviewHost");
+        host.innerHTML = `<div class="hint">Mengompresi foto di browser...</div>`;
+        try {
+          if (compressed?.previewUrl) URL.revokeObjectURL(compressed.previewUrl);
+          compressed = await compressImage(file, 800, 0.65, format);
+          const savingPct = Math.max(0, Math.round((1 - compressed.compressedSize / compressed.originalSize) * 100));
+          host.innerHTML = `
+            <div class="compress-box">
+              <img class="compress-thumb" src="${compressed.previewUrl}" alt="Preview hasil kompresi" />
+              <div>
+                <div style="font-size:0.84rem;font-weight:600;color:var(--sage-hover);margin-bottom:6px;">
+                  Siap diunggah · Hemat ${savingPct}%
+                </div>
+                <div class="compress-grid">
+                  <span>Asli: <strong>${esc(formatBytes(compressed.originalSize))}</strong></span>
+                  <span>Baru: <strong>${esc(formatBytes(compressed.compressedSize))}</strong></span>
+                  <span>Resolusi asli: <strong>${esc(compressed.originalDims)}</strong></span>
+                  <span>Hasil: <strong>${esc(compressed.compressedDims)}</strong></span>
+                </div>
+              </div>
+            </div>
+          `;
+        } catch (err) {
+          compressed = null;
+          host.innerHTML = `<div class="alert alert-error">${esc(err?.message || "Gagal memproses gambar.")}</div>`;
+        }
+      };
+
+      $("#photoFileInput")?.addEventListener("change", runCompress);
+      $("#photoFormatSelect")?.addEventListener("change", runCompress);
+
+      $("#entryForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const saveBtn = $("#saveEntryBtn");
+        const errHost = $("#modalErrorHost");
+        errHost.innerHTML = "";
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Menyimpan...";
+
+        try {
+          let photoUrl = removeExistingPhoto ? "" : (item?.photoUrl || "");
+          let photoUrlRaw = removeExistingPhoto ? "" : (item?.photoUrlRaw || "");
+          let photoPath = removeExistingPhoto ? "" : (item?.photoPath || "");
+          let photoSource = removeExistingPhoto ? "none" : (item?.photoSource || "none");
+          let photoCompressedKb = removeExistingPhoto ? "" : (item?.photoCompressedKb || "");
+          let oldPathToDelete = removeExistingPhoto ? (item?.photoPath || "") : "";
+
+          if (photoMode === "none" && !isEdit) {
+            photoUrl = ""; photoUrlRaw = ""; photoPath = ""; photoSource = "none"; photoCompressedKb = "";
+          } else if (photoMode === "link") {
+            const rawLink = $("#photoLinkInput").value.trim();
+            if (!rawLink) throw new Error("Masukkan URL foto eksternal terlebih dahulu.");
+            const converted = convertDriveUrl(rawLink);
+            if (!converted) throw new Error("Format URL foto tidak valid (harus http/https).");
+            if (item?.photoPath) oldPathToDelete = item.photoPath;
+            photoUrl = converted;
+            photoUrlRaw = rawLink;
+            photoPath = "";
+            photoSource = "link";
+            photoCompressedKb = "";
+          } else if (photoMode === "storage") {
+            if (compressed) {
+              if (!state.storage || !state.config?.storageBucket) {
+                throw new Error("storageBucket belum dikonfigurasi. Gunakan opsi Link Eksternal atau isi storageBucket.");
+              }
+              saveBtn.textContent = "Mengunggah foto...";
+              const folder = isStory ? "stories" : "places";
+              const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${compressed.ext}`;
+              const storageRef = ref(state.storage, `${folder}/${filename}`);
+              await uploadBytes(storageRef, compressed.blob, { contentType: compressed.mimeType });
+              const dlUrl = await getDownloadURL(storageRef);
+              if (item?.photoPath) oldPathToDelete = item.photoPath;
+              photoUrl = dlUrl;
+              photoUrlRaw = dlUrl;
+              photoPath = `${folder}/${filename}`;
+              photoSource = "storage";
+              photoCompressedKb = (compressed.compressedSize / 1024).toFixed(1);
+            } else if (!isEdit || !item?.photoUrl) {
+              throw new Error("Pilih file foto terlebih dahulu untuk dikompresi & diunggah.");
+            }
+          }
+
+          const colName = isStory ? "stories" : "places";
+          const payload = isStory
+            ? {
+                date: $("#entryDate").value,
+                title: $("#entryTitle").value.trim(),
+                story: $("#entryStory").value.trim(),
+                tag: $("#entryTag").value,
+                photoUrl, photoUrlRaw, photoPath, photoSource, photoCompressedKb,
+                updatedAt: serverTimestamp(),
+                updatedBy: state.user.email || state.user.uid
+              }
+            : {
+                name: $("#entryName").value.trim(),
+                city: $("#entryCity").value.trim(),
+                date: $("#entryDate").value,
+                category: $("#entryCategory").value,
+                note: $("#entryNote").value.trim(),
+                photoUrl, photoUrlRaw, photoPath, photoSource, photoCompressedKb,
+                updatedAt: serverTimestamp(),
+                updatedBy: state.user.email || state.user.uid
+              };
+
+          if (isEdit) {
+            await updateDoc(doc(state.db, colName, item.id), payload);
+          } else {
+            await addDoc(collection(state.db, colName), {
+              ...payload,
+              createdBy: state.user.uid,
+              createdByEmail: state.user.email || "",
+              createdAt: serverTimestamp()
+            });
+          }
+
+          if (oldPathToDelete && state.storage) {
+            try { await deleteObject(ref(state.storage, oldPathToDelete)); } catch { /* ignore */ }
+          }
+
+          if (compressed?.previewUrl) URL.revokeObjectURL(compressed.previewUrl);
+          closeModal();
+          showToast(isStory ? "Cerita berhasil disimpan." : "Jejak tempat berhasil disimpan.");
+        } catch (err) {
+          errHost.innerHTML = `<div class="alert alert-error">${esc(err?.message || "Gagal menyimpan data.")}</div>`;
+          saveBtn.disabled = false;
+          saveBtn.textContent = isEdit ? "Simpan Perubahan" : "Simpan ke Firebase";
+        }
+      });
+    }
+
+    function openStoryModal(item) {
+      openEntryModal({ type: "story", item });
+    }
+
+    function openPlaceModal(item) {
+      openEntryModal({ type: "place", item });
+    }
+
+    function bindLightboxTriggers() {
+      document.querySelectorAll("[data-lightbox-src]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const src = el.dataset.lightboxSrc;
+          const title = el.dataset.lightboxTitle || "";
+          const sub = el.dataset.lightboxSub || "";
+          $("#lightboxHost").innerHTML = `
+            <div class="lightbox" id="lightboxOverlay" role="dialog" aria-modal="true">
+              <button type="button" class="lightbox-close" id="closeLightboxBtn" aria-label="Tutup foto">✕</button>
+              <img src="${esc(src)}" alt="${esc(title)}" referrerpolicy="no-referrer" />
+              <div class="lightbox-caption"><strong>${esc(title)}</strong>${sub ? ` · ${esc(sub)}` : ""}</div>
+            </div>
+          `;
+          const closeLb = () => { $("#lightboxHost").innerHTML = ""; };
+          $("#closeLightboxBtn")?.addEventListener("click", closeLb);
+          $("#lightboxOverlay")?.addEventListener("click", (e) => {
+            if (e.target.id === "lightboxOverlay") closeLb();
+          });
+        });
+      });
+    }
+
+    // Global nav listeners
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    $("#brandBtn").addEventListener("click", () => {
+      state.activeTab = "stories";
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    $("#headerActionBtn").addEventListener("click", () => {
+      if (!state.config) {
+        openConfigModal();
+      } else if (!state.user) {
+        $("#authEmail")?.focus();
+      } else if (state.activeTab === "places") {
+        openPlaceModal(null);
+      } else if (state.activeTab === "stories") {
+        openStoryModal(null);
+      } else {
+        manualRefresh();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if ($("#lightboxHost").innerHTML) {
+          $("#lightboxHost").innerHTML = "";
+        } else if ($("#modalHost").innerHTML) {
+          closeModal();
+        }
+      }
+    });
+
+    // Boot
+    initFirebase(state.config);
+  </script>
+</body>
+</html>
