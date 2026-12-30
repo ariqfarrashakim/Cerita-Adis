@@ -8,10 +8,9 @@ import {
   MoreHorizontal,
   Pencil,
   Play,
+  Plus,
   Rows3,
   Search,
-  Send,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -56,8 +55,6 @@ interface MobileInstagramFeedProps {
   onToggleComments: (entryKey: string) => void;
   onAddComment: (entry: TimelineEntry, text: string) => Promise<void>;
   onDeleteComment: (comment: CommentItem) => void;
-  onShareEntry: (entry: TimelineEntry) => void;
-  onOpenCollage: (mode: "all" | "month", monthKey?: string) => void;
   onEditEntry: (entry: TimelineEntry) => void;
   onDeleteEntry: (entry: TimelineEntry) => void;
   onCreateStory: () => void;
@@ -212,8 +209,6 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
   onToggleComments,
   onAddComment,
   onDeleteComment,
-  onShareEntry,
-  onOpenCollage,
   onEditEntry,
   onDeleteEntry,
   onCreateStory,
@@ -236,44 +231,63 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
 
   const avatarSrc = isAdis ? DEFAULT_CHILD_PHOTO : DEFAULT_CHILD_LOGO;
   const activeMonth = monthGroups.find((g) => g.key === selectedMonthKey) || null;
-  const currentAge = calculateAgeLabel(childSettings.birthDate, new Date().toISOString().slice(0, 10));
+  const currentAge = calculateAgeLabel(
+    childSettings.birthDate,
+    new Date().toISOString().slice(0, 10)
+  );
 
   return (
     <div className="-mx-4 bg-canvas">
-      {/* Instagram-style Compact Profile Strip */}
-      <div className="px-4 pt-3 pb-2.5 flex items-center justify-between gap-3 bg-white border-b border-blush-border/45">
+      {/* Compact Profile Header (replaces top bar on mobile) */}
+      <div className="px-4 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between gap-3 bg-white border-b border-blush-border/45">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-11 h-11 rounded-full p-[2px] bg-gradient-to-tr from-[#D98FA4] via-[#F2B7C6] to-[#466B5B] shrink-0">
-            <img
-              src={avatarSrc}
-              alt={childSettings.childName}
-              onError={() => onImageError(avatarSrc)}
-              className="w-full h-full rounded-full object-cover object-[47%_54%] border-2 border-white bg-blush-soft"
-            />
-          </div>
+          <img
+            src={avatarSrc}
+            alt={childSettings.childName}
+            onError={() => onImageError(avatarSrc)}
+            className="w-10 h-10 rounded-full object-cover object-[47%_54%] border border-blush-border bg-blush-soft shrink-0"
+          />
           <div className="min-w-0">
-            <div className="font-editorial text-[16px] font-semibold text-ink leading-tight truncate">
+            <div className="font-editorial text-[17px] font-semibold text-ink leading-tight truncate">
               Cerita {childSettings.childName}
             </div>
             <div className="text-[11.5px] text-ink-muted truncate tabular-nums">
-              {currentAge ? `${currentAge} · ` : ""}
-              {allEntriesCount} cerita
+              {[
+                currentAge,
+                `${allEntriesCount} cerita`,
+                isGuest ? "Tamu" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSearchOpen((prev) => !prev)}
-          aria-label="Cari cerita"
-          className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 ${
-            searchOpen || searchValue
-              ? "bg-blush text-blush-ink"
-              : "text-ink-muted hover:bg-blush-soft hover:text-blush-ink"
-          }`}
-        >
-          <Search className="w-[18px] h-[18px]" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {canEdit && (
+            <button
+              type="button"
+              onClick={onCreateStory}
+              aria-label="Tulis cerita"
+              title="Tulis cerita"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-blush-soft hover:text-blush-ink transition-colors"
+            >
+              <Plus className="w-[21px] h-[21px]" strokeWidth={2} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setSearchOpen((prev) => !prev)}
+            aria-label="Cari cerita"
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+              searchOpen || searchValue
+                ? "bg-blush text-blush-ink"
+                : "text-ink-muted hover:bg-blush-soft hover:text-blush-ink"
+            }`}
+          >
+            <Search className="w-[18px] h-[18px]" />
+          </button>
+        </div>
       </div>
 
       {/* Expandable Search Input */}
@@ -302,64 +316,23 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
         </div>
       )}
 
-      {/* Instagram-style Stories / Highlights Tray */}
-      {monthGroups.length > 0 && (
-        <div className="bg-white border-b border-blush-border/55 pt-3 pb-3">
-          <div className="flex items-start gap-3 overflow-x-auto no-scrollbar px-4">
-            {/* Story Collage Bubble */}
-            <button
-              type="button"
-              onClick={() =>
-                onOpenCollage(
-                  activeMonth ? "month" : monthGroups.length >= 2 ? "all" : "month",
-                  activeMonth?.key || monthGroups[0]?.key
-                )
-              }
-              className="flex flex-col items-center gap-1.5 shrink-0 w-[64px]"
-            >
-              <span className="w-[60px] h-[60px] rounded-full p-[2.5px] bg-gradient-to-tr from-[#D98FA4] via-[#EFA7BC] to-[#C8D9D0] flex items-center justify-center">
-                <span className="w-full h-full rounded-full bg-blush-soft border-2 border-white flex items-center justify-center text-blush-ink">
-                  <Sparkles className="w-5 h-5 text-blush-accent" />
-                </span>
-              </span>
-              <span className="text-[11px] font-semibold text-blush-ink leading-tight truncate w-full text-center">
-                Kolase
-              </span>
-            </button>
-
-            {/* All Bubble */}
+      {/* Clean Month Filter Row */}
+      {monthGroups.length > 1 && (
+        <div className="bg-white border-b border-blush-border/45 py-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-4">
             <button
               type="button"
               onClick={() => setSelectedMonthKey("all")}
-              className="flex flex-col items-center gap-1.5 shrink-0 w-[64px]"
+              className={`h-8 px-3.5 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                selectedMonthKey === "all"
+                  ? "bg-blush text-blush-ink"
+                  : "bg-surface-subtle text-ink-muted hover:text-ink"
+              }`}
             >
-              <span
-                className={`w-[60px] h-[60px] rounded-full p-[2.5px] flex items-center justify-center transition-colors ${
-                  selectedMonthKey === "all"
-                    ? "bg-gradient-to-tr from-[#9A4D65] via-[#D98FA4] to-[#466B5B]"
-                    : "bg-blush-border"
-                }`}
-              >
-                <span className="w-full h-full rounded-full overflow-hidden border-2 border-white bg-sage-tint flex items-center justify-center text-[11px] font-bold text-sage">
-                  Semua
-                </span>
-              </span>
-              <span
-                className={`text-[11px] leading-tight truncate w-full text-center ${
-                  selectedMonthKey === "all"
-                    ? "font-semibold text-ink"
-                    : "font-medium text-ink-muted"
-                }`}
-              >
-                Semua
-              </span>
+              Semua
             </button>
-
-            {/* Monthly Highlight Bubbles */}
             {monthGroups.map((group) => {
               const isSelected = selectedMonthKey === group.key;
-              const cover = group.previewPhotos[0];
-              const showCover = cover && !brokenImages[cover];
               return (
                 <button
                   key={group.key}
@@ -367,37 +340,13 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                   onClick={() =>
                     setSelectedMonthKey((prev) => (prev === group.key ? "all" : group.key))
                   }
-                  className="flex flex-col items-center gap-1.5 shrink-0 w-[64px]"
+                  className={`h-8 px-3.5 rounded-full text-[12px] whitespace-nowrap shrink-0 transition-colors tabular-nums ${
+                    isSelected
+                      ? "bg-blush text-blush-ink font-semibold"
+                      : "bg-surface-subtle text-ink-muted hover:text-ink font-medium"
+                  }`}
                 >
-                  <span
-                    className={`w-[60px] h-[60px] rounded-full p-[2.5px] flex items-center justify-center transition-colors ${
-                      isSelected
-                        ? "bg-gradient-to-tr from-[#9A4D65] via-[#D98FA4] to-[#466B5B]"
-                        : "bg-blush-border/90"
-                    }`}
-                  >
-                    {showCover ? (
-                      <img
-                        src={cover}
-                        alt={group.label}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        onError={() => onImageError(cover)}
-                        className="w-full h-full rounded-full object-cover border-2 border-white bg-blush-soft"
-                      />
-                    ) : (
-                      <span className="w-full h-full rounded-full border-2 border-white bg-blush-soft flex items-center justify-center font-editorial text-[13px] font-semibold text-blush-ink tabular-nums">
-                        {group.entries.length}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className={`text-[11px] leading-tight truncate w-full text-center ${
-                      isSelected ? "font-semibold text-ink" : "font-medium text-ink-muted"
-                    }`}
-                  >
-                    {shortMonthLabel(group.label)}
-                  </span>
+                  {shortMonthLabel(group.label)}
                 </button>
               );
             })}
@@ -405,7 +354,7 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
         </div>
       )}
 
-      {/* Instagram-style Feed / Grid View Switcher */}
+      {/* Instagram-style Feed / Gallery Switcher */}
       <div className="bg-white border-b border-blush-border/60 grid grid-cols-2">
         <button
           type="button"
@@ -435,19 +384,18 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
         </button>
       </div>
 
-      {/* Active Month Context Bar */}
+      {/* Active Month Context */}
       {activeMonth && (
-        <div className="px-4 py-2 bg-blush-soft/75 border-b border-blush-border/50 flex items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-blush-ink truncate">
+        <div className="px-4 py-2 bg-blush-soft/70 border-b border-blush-border/45 flex items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-blush-ink truncate tabular-nums">
             {activeMonth.label} · {activeMonth.entries.length} cerita
           </span>
           <button
             type="button"
-            onClick={() => onOpenCollage("month", activeMonth.key)}
-            className="h-7 px-2.5 rounded-full bg-white border border-blush-border text-[11px] font-semibold text-blush-ink inline-flex items-center gap-1 shrink-0"
+            onClick={() => setSelectedMonthKey("all")}
+            className="text-[11.5px] font-medium text-ink-muted hover:text-blush-ink shrink-0"
           >
-            <Sparkles className="w-3 h-3 text-blush-accent" />
-            <span>Story bulan ini</span>
+            Tampilkan semua
           </button>
         </div>
       )}
@@ -582,38 +530,34 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                 {/* Post Header */}
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 relative">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-full p-[1.5px] bg-gradient-to-tr from-[#D98FA4] to-[#C8D9D0] shrink-0">
-                      <img
-                        src={avatarSrc}
-                        alt={childSettings.childName}
-                        onError={() => onImageError(avatarSrc)}
-                        className="w-full h-full rounded-full object-cover object-[47%_54%] border border-white bg-blush-soft"
-                      />
-                    </div>
+                    <img
+                      src={avatarSrc}
+                      alt={childSettings.childName}
+                      onError={() => onImageError(avatarSrc)}
+                      className="w-8 h-8 rounded-full object-cover object-[47%_54%] border border-blush-border bg-blush-soft shrink-0"
+                    />
                     <div className="min-w-0">
-                      <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className="text-[13.5px] font-semibold text-ink truncate">
-                          Cerita {childSettings.childName}
-                        </span>
+                      <div className="text-[13.5px] font-semibold text-ink truncate leading-tight">
+                        {entry.title}
                       </div>
                       {displayLocation ? (
                         hasPin && mapsEnabled ? (
                           <button
                             type="button"
                             onClick={() => onJumpToMap(entry.key)}
-                            className="flex items-center gap-1 text-[11.5px] text-sage font-medium truncate max-w-[230px]"
+                            className="flex items-center gap-1 text-[11.5px] text-sage font-medium truncate max-w-[250px] mt-0.5"
                           >
                             <MapPin className="w-3 h-3 shrink-0" />
                             <span className="truncate">{displayLocation}</span>
                           </button>
                         ) : (
-                          <div className="flex items-center gap-1 text-[11.5px] text-ink-muted truncate max-w-[230px]">
+                          <div className="flex items-center gap-1 text-[11.5px] text-ink-muted truncate max-w-[250px] mt-0.5">
                             <MapPin className="w-3 h-3 text-sage shrink-0" />
                             <span className="truncate">{displayLocation}</span>
                           </div>
                         )
                       ) : (
-                        <div className="text-[11.5px] text-ink-soft tabular-nums truncate">
+                        <div className="text-[11.5px] text-ink-soft tabular-nums truncate mt-0.5">
                           {formatDateIndo(entry.date)}
                           {age ? ` · ${age}` : ""}
                         </div>
@@ -667,7 +611,7 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                   )}
                 </div>
 
-                {/* Full-Bleed Media (Carousel / Video / Editorial Quote Card) */}
+                {/* Full-Bleed Media */}
                 {entry.photoUrls.length > 0 ? (
                   <PhotoCarousel
                     photos={entry.photoUrls}
@@ -686,12 +630,12 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                     }
                   />
                 ) : !videoSrc ? (
-                  <div className="px-6 py-10 bg-gradient-to-br from-blush-soft via-white to-sage-tint/55 border-y border-blush-border/45 text-center">
-                    <h2 className="font-editorial italic text-[1.5rem] leading-snug font-semibold text-ink">
+                  <div className="px-6 py-9 bg-gradient-to-br from-blush-soft via-white to-sage-tint/55 border-y border-blush-border/45 text-center">
+                    <h2 className="font-editorial italic text-[1.4rem] leading-snug font-semibold text-ink">
                       {entry.title}
                     </h2>
                     {age && (
-                      <p className="mt-2 text-xs font-medium text-sage">
+                      <p className="mt-1.5 text-xs font-medium text-sage">
                         {childSettings.childName} {age}
                       </p>
                     )}
@@ -716,8 +660,8 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                   </div>
                 )}
 
-                {/* Instagram-style Action Row */}
-                <div className="px-2 pt-1.5 flex items-center justify-between gap-2">
+                {/* Action Row (clean, no Story buttons) */}
+                <div className="px-2 pt-1 flex items-center justify-between gap-2">
                   <div className="flex items-center">
                     <button
                       type="button"
@@ -729,21 +673,10 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                           : "text-ink hover:text-blush-ink"
                       }`}
                     >
-                      <MessageCircle className="w-[22px] h-[22px]" strokeWidth={1.75} />
-                      {entryComments.length > 0 && (
-                        <span className="tabular-nums text-[12.5px]">
-                          {entryComments.length}
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onShareEntry(entry)}
-                      aria-label="Bagikan ke Instagram Story"
-                      title="Bagikan ke Story"
-                      className="h-11 w-11 rounded-full inline-flex items-center justify-center text-ink hover:text-blush-ink transition-colors"
-                    >
-                      <Send className="w-[20px] h-[20px]" strokeWidth={1.75} />
+                      <MessageCircle className="w-[21px] h-[21px]" strokeWidth={1.75} />
+                      <span className="tabular-nums text-[12.5px]">
+                        {entryComments.length > 0 ? entryComments.length : "Komentar"}
+                      </span>
                     </button>
                     {hasPin && mapsEnabled && (
                       <button
@@ -753,7 +686,7 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                         title="Lihat di Peta"
                         className="h-11 w-11 rounded-full inline-flex items-center justify-center text-ink hover:text-sage transition-colors"
                       >
-                        <MapPin className="w-[20px] h-[20px]" strokeWidth={1.75} />
+                        <MapPin className="w-[19px] h-[19px]" strokeWidth={1.75} />
                       </button>
                     )}
                   </div>
@@ -764,13 +697,7 @@ export const MobileInstagramFeed: React.FC<MobileInstagramFeedProps> = ({
                 </div>
 
                 {/* Caption & Age */}
-                <div className="px-4 pb-3.5 flex flex-col gap-1.5">
-                  {entry.photoUrls.length > 0 || videoSrc ? (
-                    <h2 className="font-editorial text-[17px] font-semibold leading-snug text-ink">
-                      {entry.title}
-                    </h2>
-                  ) : null}
-
+                <div className="px-4 pb-4 flex flex-col gap-1.5">
                   {entry.body && (
                     <p className="text-[14px] leading-[1.6] text-[#2F3834] whitespace-pre-wrap">
                       {isLongBody && !bodyExpanded

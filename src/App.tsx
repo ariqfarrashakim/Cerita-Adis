@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APIProvider } from "@vis.gl/react-google-maps";
-import { User, onAuthStateChanged, signInAnonymously, signInWithPopup, signOut } from "firebase/auth";
+import {
+  User,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
 import {
   addDoc,
   arrayUnion,
@@ -35,6 +44,7 @@ import {
   Film,
   KeyRound,
   LogOut,
+  Mail,
   MapPin,
   MessageCircle,
   Plus,
@@ -61,7 +71,7 @@ import { PlacesMapView } from "./components/PlacesMapView";
 import { PWAInstallButton } from "./components/PWAInstallButton";
 import { StoryShareModal } from "./components/StoryShareModal";
 import { CollageMode, TimelineCollageModal } from "./components/TimelineCollageModal";
-import { isNativeApp, registerNativeBackHandler } from "./lib/nativeBridge";
+import { isNativeApp, openInAppBrowser, registerNativeBackHandler } from "./lib/nativeBridge";
 import {
   OperationType,
   auth,
@@ -107,6 +117,10 @@ import {
 } from "./lib/utils";
 
 const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "") as string;
+const LIVE_WEB_APP_URL = (
+  import.meta.env.VITE_APP_URL ||
+  "https://ais-pre-3aqo5bbvswgxbokwhrk5nu-125647240787.asia-southeast1.run.app"
+) as string;
 
 interface ToastItem {
   id: number;
@@ -138,6 +152,14 @@ export default function App() {
   const [guestPasswordInput, setGuestPasswordInput] = useState("");
   const [showGuestPassword, setShowGuestPassword] = useState(false);
   const [guestBusy, setGuestBusy] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [emailInput, setEmailInput] = useState("");
+  const [emailPasswordInput, setEmailPasswordInput] = useState("");
+  const [showEmailPassword, setShowEmailPassword] = useState(false);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailResetBusy, setEmailResetBusy] = useState(false);
+  const [emailNotice, setEmailNotice] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
   const guestSigningInRef = useRef(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
@@ -474,6 +496,7 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !user) return;
     if (user.isAnonymous && guestSigningInRef.current) return;
+    if (!user.isAnonymous && !user.emailVerified) return;
     void loadCapsulesForUser(user).catch(() => {
       pushToast("Gagal memuat data.", "error");
     });
@@ -799,18 +822,99 @@ export default function App() {
   const handleGoogleSignIn = async () => {
     setAuthBusy(true);
     setAuthError("");
+    setEmailNotice("");
     try {
+      if (isNativeApp()) {
+        await openInAppBrowser(LIVE_WEB_APP_URL);
+        pushToast("Membuka Cerita Adis di Chrome agar login Google tidak diblokir.");
+        return;
+      }
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      if (isNativeApp()) {
-        setAuthError(
-          "Login Google di aplikasi Android dibatasi oleh WebView. Silakan masuk sebagai Tamu menggunakan password, atau buka versi web untuk mengedit."
-        );
-      } else {
-        setAuthError(friendlyAuthError(err));
-      }
+      setAuthError(friendlyAuthError(err));
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedEmail = emailInput.trim().toLowerCase();
+    if (!cleanedEmail || !emailPasswordInput) {
+      setAuthError("Isi email dan password terlebih dahulu.");
+      return;
+    }
+    setEmailBusy(true);
+    setAuthError("");
+    setEmailNotice("");
+    try {
+      const cred = await signInWithEmailAndPassword(auth, cleanedEmail, emailPasswordInput);
+      setEmailPasswordInput("");
+      setShowEmailForm(false);
+      if (!cred.user.emailVerified) {
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // User can resend manually from the verification screen
+        }
+      }
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const handleEmailPasswordReset = async () => {
+    const cleanedEmail = emailInput.trim().toLowerCase();
+    if (!cleanedEmail) {
+      setAuthError("Masukkan email terlebih dahulu untuk mengirim link atur/lupa password.");
+      return;
+    }
+    setEmailResetBusy(true);
+    setAuthError("");
+    setEmailNotice("");
+    try {
+      await sendPasswordResetEmail(auth, cleanedEmail);
+      setEmailNotice(`Link atur/reset password sudah dikirim ke ${cleanedEmail}. Cek kotak masuk atau spam.`);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    } finally {
+      setEmailResetBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!auth.currentUser) return;
+    setVerifyBusy(true);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      pushToast(`Link verifikasi dikirim ke ${auth.currentUser.email}.`);
+    } catch {
+      pushToast("Gagal mengirim ulang. Tunggu sebentar lalu coba lagi.", "error");
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!auth.currentUser) return;
+    setVerifyBusy(true);
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const refreshed = auth.currentUser;
+      if (refreshed.emailVerified) {
+        setUser(refreshed);
+        await loadCapsulesForUser(refreshed);
+        pushToast("Email terverifikasi! Selamat datang.");
+      } else {
+        pushToast("Email belum terverifikasi. Klik link di inbox dulu ya.", "error");
+      }
+    } catch {
+      pushToast("Gagal memeriksa status verifikasi.", "error");
+    } finally {
+      setVerifyBusy(false);
     }
   };
 
@@ -1866,7 +1970,7 @@ export default function App() {
                 )}
               </button>
             )}
-            {totalCount > 0 && (
+            {totalCount > 0 && !isNativeApp() && (
               <button
                 type="button"
                 onClick={() =>
@@ -2089,15 +2193,17 @@ export default function App() {
                                     : "Komentar"}
                                 </span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setShareEntry(entry)}
-                                title="Bagikan ke Instagram Story"
-                                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md font-medium text-ink-muted hover:bg-sage-tint/70 hover:text-sage transition-colors"
-                              >
-                                <Share2 className="w-3.5 h-3.5" />
-                                <span>Bagikan</span>
-                              </button>
+                              {!isNativeApp() && (
+                                <button
+                                  type="button"
+                                  onClick={() => setShareEntry(entry)}
+                                  title="Bagikan ke Instagram Story"
+                                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md font-medium text-ink-muted hover:bg-sage-tint/70 hover:text-sage transition-colors"
+                                >
+                                  <Share2 className="w-3.5 h-3.5" />
+                                  <span>Bagikan</span>
+                                </button>
+                              )}
                             </div>
                             {canEditCapsule && (
                               <div className="flex items-center gap-1">
@@ -2326,10 +2432,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Bar (only when signed in) */}
+      {/* Desktop Top Bar (mobile uses compact profile header & bottom dock) */}
       {user && (
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-blush-border/70 pt-[env(safe-area-inset-top,0px)]">
-          <div className="max-w-[1120px] mx-auto h-[54px] md:h-[60px] px-4 sm:px-5 flex items-center justify-between gap-4 md:gap-8">
+        <header className="hidden md:block sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-blush-border/70 pt-[env(safe-area-inset-top,0px)]">
+          <div className="max-w-[1120px] mx-auto h-[60px] px-5 flex items-center justify-between gap-8">
             <button
               type="button"
               onClick={() => setActiveTab("timeline")}
@@ -2338,67 +2444,38 @@ export default function App() {
               <img
                 src={DEFAULT_CHILD_LOGO}
                 alt={`Logo Cerita ${childSettings.childName}`}
-                className="w-8 h-8 md:w-9 md:h-9 object-contain shrink-0 drop-shadow-[0_1px_2px_rgba(29,36,33,0.12)] transition-transform group-hover:scale-105"
+                className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_1px_2px_rgba(29,36,33,0.12)] transition-transform group-hover:scale-105"
               />
               <span>Cerita {childSettings.childName}</span>
             </button>
 
             <div className="hidden md:block" />
 
-            <div className="shrink-0 flex items-center gap-1.5 md:gap-2">
+            <div className="shrink-0 flex items-center gap-2">
               {!isNativeApp() && <PWAInstallButton variant="compact" />}
               {isGuest ? (
                 <span className="h-8 px-3 rounded-full bg-blush border border-blush-border text-[12px] font-semibold text-blush-ink inline-flex items-center">
                   Tamu
                 </span>
               ) : (
-                <>
-                  {/* Mobile Instagram-style Create + Story Collage icon buttons */}
-                  <button
-                    type="button"
-                    disabled={authBusy || isBlocked}
-                    onClick={handleHeaderCta}
-                    title={headerCtaLabel}
-                    aria-label={headerCtaLabel}
-                    className="md:hidden w-10 h-10 rounded-full text-ink hover:bg-blush-soft hover:text-blush-ink transition-colors inline-flex items-center justify-center disabled:opacity-60"
-                  >
-                    <Plus className="w-[22px] h-[22px]" strokeWidth={2} />
-                  </button>
-                  {activeCapsule && timelineEntries.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCollageModal({
-                          mode: monthGroups.length >= 2 ? "all" : "month",
-                          monthKey: monthGroups[0]?.key,
-                        })
-                      }
-                      title="Buat Kolase Story"
-                      aria-label="Buat Kolase Story"
-                      className="md:hidden w-10 h-10 rounded-full text-blush-ink hover:bg-blush-soft transition-colors inline-flex items-center justify-center"
-                    >
-                      <Sparkles className="w-[19px] h-[19px] text-blush-accent" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={authBusy || isBlocked}
-                    onClick={handleHeaderCta}
-                    className="hidden md:inline-flex items-center justify-center h-9 px-4 rounded-lg bg-sage text-[13px] font-semibold text-white hover:bg-sage-hover transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
-                  >
-                    {headerCtaLabel}
-                  </button>
-                </>
+                <button
+                  type="button"
+                  disabled={authBusy || isBlocked}
+                  onClick={handleHeaderCta}
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-sage text-[13px] font-semibold text-white hover:bg-sage-hover transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                >
+                  {headerCtaLabel}
+                </button>
               )}
               <button
                 type="button"
                 onClick={() => void signOut(auth)}
                 title="Keluar"
                 aria-label="Keluar"
-                className="h-10 w-10 md:h-9 md:w-auto md:px-3 rounded-full md:rounded-lg md:border md:border-line-strong md:bg-white text-[13px] font-medium text-ink-muted hover:text-danger md:hover:border-[#F2CCCC] hover:bg-danger-tint transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                className="h-9 px-3 rounded-lg border border-line-strong bg-white text-[13px] font-medium text-ink-muted hover:text-danger hover:border-[#F2CCCC] hover:bg-danger-tint transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <LogOut className="w-[19px] h-[19px] md:w-4 md:h-4 shrink-0" />
-                <span className="hidden md:inline">Keluar</span>
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>Keluar</span>
               </button>
             </div>
           </div>
@@ -2408,18 +2485,18 @@ export default function App() {
       <main
         className={
           !user && authReady
-            ? "flex-1 w-full bg-[radial-gradient(ellipse_at_top_left,#F9E9EF_0%,#FCF8F9_46%,transparent_72%),radial-gradient(ellipse_at_top_right,#EAF1ED_0%,#FCF8F9_58%,#FFFFFF_100%)] flex items-center justify-center px-5 py-10 sm:py-14"
+            ? "flex-1 w-full bg-[radial-gradient(ellipse_at_top_left,#F9E9EF_0%,#FCF8F9_46%,transparent_72%),radial-gradient(ellipse_at_top_right,#EAF1ED_0%,#FCF8F9_58%,#FFFFFF_100%)] flex items-center justify-center px-5 py-6 sm:py-12 min-h-[100dvh]"
             : activeTab === "timeline"
-              ? "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-0 md:pt-7 pb-28 md:pb-28"
-              : "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-5 md:pt-7 pb-28 md:pb-28"
+              ? "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-0 md:pt-7 pb-28"
+              : "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-[calc(18px+env(safe-area-inset-top,0px))] md:pt-7 pb-28"
         }
       >
         {!authReady ? (
           <div className="py-20 text-center text-sm text-ink-muted">Memuat...</div>
         ) : !user ? (
           /* Keepsake Cover Welcome Screen (login required) */
-          <section className="w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-12 lg:gap-16 items-center">
-            <div className="flex flex-col items-center lg:items-start text-center lg:text-left gap-8">
+          <section className="w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-8 lg:gap-16 items-center">
+            <div className="flex flex-col items-center lg:items-start text-center lg:text-left gap-6 lg:gap-8">
               <div className="flex flex-col items-center lg:items-start">
                 <img
                   src={DEFAULT_CHILD_LOGO}
@@ -2474,14 +2551,107 @@ export default function App() {
                 </div>
               )}
 
-              <div className="w-full max-w-[300px] flex flex-col gap-3">
+              {emailNotice && (
+                <div className="w-full max-w-[320px] rounded-xl border border-sage-border bg-sage-tint px-4 py-3 text-xs text-sage-hover leading-relaxed">
+                  {emailNotice}
+                </div>
+              )}
+
+              <div className="w-full max-w-[300px] flex flex-col gap-2.5">
+                {!showEmailForm ? (
+                  <button
+                    type="button"
+                    disabled={authBusy || guestBusy || emailBusy}
+                    onClick={() => {
+                      setShowEmailForm(true);
+                      setShowGuestForm(false);
+                      setAuthError("");
+                      setEmailNotice("");
+                    }}
+                    className="h-12 w-full px-5 rounded-full border border-sage-border bg-sage text-[14.5px] font-semibold text-white shadow-[0_8px_24px_-12px_rgba(70,107,91,0.42)] hover:bg-sage-hover transition-all inline-flex items-center justify-center gap-2.5 disabled:opacity-60"
+                  >
+                    <Mail className="w-4 h-4 shrink-0" />
+                    <span>Masuk dengan Email</span>
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={(e) => void handleEmailSignIn(e)}
+                    className="w-full rounded-2xl border border-sage-border bg-white/95 p-3.5 shadow-[0_8px_24px_-16px_rgba(38,24,30,0.2)] flex flex-col gap-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-sage inline-flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5" />
+                        Masuk dengan Email
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowEmailForm(false);
+                          setEmailPasswordInput("");
+                        }}
+                        className="text-[11px] text-ink-soft hover:text-ink"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="Email akun (mis. email pemilik)"
+                      autoFocus
+                      className="w-full h-10 rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-ink-soft focus:border-sage focus:outline-none focus:ring-2 focus:ring-sage-tint"
+                    />
+                    <div className="relative">
+                      <input
+                        type={showEmailPassword ? "text" : "password"}
+                        required
+                        autoComplete="current-password"
+                        value={emailPasswordInput}
+                        onChange={(e) => setEmailPasswordInput(e.target.value)}
+                        placeholder="Password"
+                        className="w-full h-10 rounded-xl border border-line-strong bg-white pl-3.5 pr-10 text-sm text-ink placeholder:text-ink-soft focus:border-sage focus:outline-none focus:ring-2 focus:ring-sage-tint"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEmailPassword((v) => !v)}
+                        aria-label={showEmailPassword ? "Sembunyikan password" : "Tampilkan password"}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink p-1"
+                      >
+                        {showEmailPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={emailBusy || !emailInput.trim() || !emailPasswordInput}
+                      className="h-10 w-full rounded-xl bg-sage text-white text-sm font-semibold hover:bg-sage-hover transition-colors disabled:opacity-50"
+                    >
+                      {emailBusy ? "Memeriksa..." : "Masuk"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={emailResetBusy}
+                      onClick={() => void handleEmailPasswordReset()}
+                      className="text-[11.5px] font-medium text-sage hover:underline text-center disabled:opacity-50"
+                    >
+                      {emailResetBusy ? "Mengirim..." : "Lupa / Atur Password lewat Email"}
+                    </button>
+                  </form>
+                )}
+
                 <button
                   type="button"
-                  disabled={authBusy || guestBusy}
+                  disabled={authBusy || guestBusy || emailBusy}
                   onClick={() => void handleGoogleSignIn()}
-                  className="h-12 w-full px-5 rounded-full border border-line-strong bg-white text-[15px] font-semibold text-ink shadow-[0_8px_24px_-12px_rgba(29,36,33,0.18)] hover:border-sage hover:shadow-[0_12px_28px_-12px_rgba(70,107,91,0.28)] hover:-translate-y-0.5 active:translate-y-0 transition-all inline-flex items-center justify-center gap-3 disabled:opacity-60"
+                  className="h-11 w-full px-5 rounded-full border border-line-strong bg-white text-[14px] font-semibold text-ink shadow-[0_6px_18px_-12px_rgba(29,36,33,0.16)] hover:border-sage transition-all inline-flex items-center justify-center gap-2.5 disabled:opacity-60"
                 >
-                  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path
                       fill="#4285F4"
                       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -2511,10 +2681,12 @@ export default function App() {
                 {!showGuestForm ? (
                   <button
                     type="button"
-                    disabled={authBusy || guestBusy}
+                    disabled={authBusy || guestBusy || emailBusy}
                     onClick={() => {
                       setShowGuestForm(true);
+                      setShowEmailForm(false);
                       setAuthError("");
+                      setEmailNotice("");
                     }}
                     className="h-11 w-full px-5 rounded-full border border-blush-border bg-blush-soft/85 text-[14px] font-semibold text-blush-ink hover:bg-blush hover:border-blush-accent transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60"
                   >
@@ -2588,7 +2760,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="relative w-full max-w-[380px] mx-auto lg:ml-auto lg:mr-2 py-3">
+            <div className="hidden lg:block relative w-full max-w-[380px] mx-auto lg:ml-auto lg:mr-2 py-3">
               {/* Soft stacked keepsake card behind */}
               <div
                 aria-hidden="true"
@@ -2614,6 +2786,48 @@ export default function App() {
                     : DEFAULT_CHILD_NICKNAME}
                 </figcaption>
               </figure>
+            </div>
+          </section>
+        ) : !isGuest && !user.emailVerified ? (
+          <section className="max-w-[440px] mx-auto mt-12 bg-white border border-blush-border rounded-2xl p-7 text-center shadow-xs flex flex-col items-center gap-4">
+            <span className="w-12 h-12 rounded-full bg-blush-soft border border-blush-border flex items-center justify-center text-blush-ink">
+              <Mail className="w-6 h-6" />
+            </span>
+            <div>
+              <h1 className="font-editorial text-2xl font-semibold text-ink mb-1.5">
+                Verifikasi Email Dulu
+              </h1>
+              <p className="text-sm text-ink-muted leading-relaxed">
+                Kami perlu memastikan email{" "}
+                <strong className="text-ink">{user.email}</strong> benar milikmu sebelum membuka
+                hak edit diary. Cek kotak masuk atau folder spam, klik link verifikasi, lalu tekan
+                tombol di bawah.
+              </p>
+            </div>
+            <div className="flex flex-col w-full gap-2.5">
+              <button
+                type="button"
+                disabled={verifyBusy}
+                onClick={() => void handleRefreshVerification()}
+                className="h-11 w-full rounded-xl bg-sage text-sm font-semibold text-white hover:bg-sage-hover disabled:opacity-60"
+              >
+                {verifyBusy ? "Memeriksa..." : "Saya sudah verifikasi"}
+              </button>
+              <button
+                type="button"
+                disabled={verifyBusy}
+                onClick={() => void handleResendVerification()}
+                className="h-10 w-full rounded-xl border border-blush-border bg-blush-soft text-sm font-semibold text-blush-ink hover:bg-blush disabled:opacity-60"
+              >
+                Kirim ulang link verifikasi
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut(auth)}
+                className="h-9 text-xs font-semibold text-ink-muted hover:text-danger"
+              >
+                Keluar
+              </button>
             </div>
           </section>
         ) : isBlocked ? (
@@ -2683,8 +2897,6 @@ export default function App() {
                 }
                 onAddComment={handleAddComment}
                 onDeleteComment={requestDeleteComment}
-                onShareEntry={(entry) => setShareEntry(entry)}
-                onOpenCollage={(mode, monthKey) => setCollageModal({ mode, monthKey })}
                 onEditEntry={handleEditEntry}
                 onDeleteEntry={handleDeleteEntry}
                 onCreateStory={() => setEntryModal({ type: "story", item: null })}
@@ -3278,7 +3490,7 @@ export default function App() {
       </main>
 
       {user && (
-        <footer className="max-w-[1120px] w-full mx-auto px-4 sm:px-5 pt-5 pb-24 md:pb-10 border-t border-blush-border/70 text-xs text-ink-soft flex flex-wrap justify-between gap-2">
+        <footer className="hidden md:flex max-w-[1120px] w-full mx-auto px-5 pt-5 pb-10 border-t border-blush-border/70 text-xs text-ink-soft flex-wrap justify-between gap-2">
           <span className="inline-flex items-center gap-2">
             <img
               src={DEFAULT_CHILD_LOGO}
@@ -3294,8 +3506,8 @@ export default function App() {
       {user && activeCapsule && !isBlocked && (
         <nav
           aria-label="Navigasi"
-          className={`fixed bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[390px] lg:w-[30vw] lg:min-w-[340px] lg:max-w-[460px] rounded-full bg-white/60 backdrop-blur-xl backdrop-saturate-150 border border-white/80 ring-1 ring-blush-border/60 shadow-[0_14px_38px_-12px_rgba(38,24,30,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] p-1.5 grid gap-1 ${
-            isGuest ? "grid-cols-3" : "grid-cols-4"
+          className={`fixed bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-[400px] lg:w-[30vw] lg:min-w-[340px] lg:max-w-[460px] rounded-full bg-white/65 backdrop-blur-xl backdrop-saturate-150 border border-white/80 ring-1 ring-blush-border/60 shadow-[0_14px_38px_-12px_rgba(38,24,30,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] p-1.5 grid gap-1 ${
+            isGuest ? "grid-cols-4 md:grid-cols-3" : "grid-cols-5 md:grid-cols-4"
           }`}
         >
           {(isGuest
@@ -3318,17 +3530,30 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(tabKey)}
                 aria-current={isActive ? "page" : undefined}
-                className={`h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[10.5px] transition-all duration-200 ${
+                className={`h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[10.5px] transition-all duration-200 ${
                   isActive
                     ? "bg-blush/85 text-blush-ink font-semibold shadow-[0_2px_10px_-4px_rgba(154,77,101,0.35),inset_0_1px_0_rgba(255,255,255,0.8)]"
                     : "text-ink-muted hover:text-blush-ink hover:bg-white/50 font-medium"
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] transition-transform ${isActive ? "scale-105" : ""}`} strokeWidth={isActive ? 2.2 : 1.85} />
-                <span className="leading-none">{label}</span>
+                <Icon
+                  className={`w-[18px] h-[18px] transition-transform ${isActive ? "scale-105" : ""}`}
+                  strokeWidth={isActive ? 2.2 : 1.85}
+                />
+                <span className="leading-none truncate max-w-full px-0.5">{label}</span>
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => void signOut(auth)}
+            aria-label="Keluar"
+            title="Keluar"
+            className="md:hidden h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[10.5px] font-medium text-ink-muted hover:text-danger hover:bg-danger-tint/70 transition-all duration-200"
+          >
+            <LogOut className="w-[18px] h-[18px]" strokeWidth={1.85} />
+            <span className="leading-none">Keluar</span>
+          </button>
         </nav>
       )}
 

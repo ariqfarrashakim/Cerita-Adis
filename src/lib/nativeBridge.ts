@@ -1,4 +1,5 @@
 import { App as CapApp } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
@@ -19,6 +20,18 @@ export async function initNativeShell(): Promise<void> {
   } catch {
     // Ignore on platforms where StatusBar plugin is unavailable
   }
+}
+
+export async function openInAppBrowser(url: string): Promise<void> {
+  if (!isNativeApp()) {
+    window.location.href = url;
+    return;
+  }
+  await Browser.open({
+    url,
+    toolbarColor: "#FCF8F9",
+    presentationStyle: "fullscreen",
+  });
 }
 
 export function registerNativeBackHandler(onBack: () => boolean): () => void {

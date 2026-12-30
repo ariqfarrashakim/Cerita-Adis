@@ -20580,6 +20580,15 @@ async function linkEmailPassword(auth, request) {
 async function signInWithPassword(auth, request) {
 	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPassword", _addTidIfNecessary(auth, request));
 }
+async function sendOobCode(auth, request) {
+	return _performApiRequest(auth, "POST", "/v1/accounts:sendOobCode", _addTidIfNecessary(auth, request));
+}
+async function sendEmailVerification$1(auth, request) {
+	return sendOobCode(auth, request);
+}
+async function sendPasswordResetEmail$1(auth, request) {
+	return sendOobCode(auth, request);
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -21956,21 +21965,22 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 	return userCredential;
 }
 /**
-* @license
-* Copyright 2020 Google LLC
+* Asynchronously signs in with the given credentials.
 *
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
+* @remarks
+* An {@link AuthProvider} can be used to generate the credential.
 *
-*   http://www.apache.org/licenses/LICENSE-2.0
+* This method is not supported by {@link Auth} instances created with a
+* {@link @firebase/app#FirebaseServerApp}.
 *
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
+* @param auth - The {@link Auth} instance.
+* @param credential - The auth credential.
+*
+* @public
 */
+async function signInWithCredential(auth, credential) {
+	return _signInWithCredential(_castAuth(auth), credential);
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -22035,6 +22045,133 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+function _setActionCodeSettingsOnRequest(auth, request, actionCodeSettings) {
+	_assert(actionCodeSettings.url?.length > 0, auth, "invalid-continue-uri");
+	_assert(typeof actionCodeSettings.dynamicLinkDomain === "undefined" || actionCodeSettings.dynamicLinkDomain.length > 0, auth, "invalid-dynamic-link-domain");
+	_assert(typeof actionCodeSettings.linkDomain === "undefined" || actionCodeSettings.linkDomain.length > 0, auth, "invalid-hosting-link-domain");
+	request.continueUrl = actionCodeSettings.url;
+	request.dynamicLinkDomain = actionCodeSettings.dynamicLinkDomain;
+	request.linkDomain = actionCodeSettings.linkDomain;
+	request.canHandleCodeInApp = actionCodeSettings.handleCodeInApp;
+	if (actionCodeSettings.iOS) {
+		_assert(actionCodeSettings.iOS.bundleId.length > 0, auth, "missing-ios-bundle-id");
+		request.iOSBundleId = actionCodeSettings.iOS.bundleId;
+	}
+	if (actionCodeSettings.android) {
+		_assert(actionCodeSettings.android.packageName.length > 0, auth, "missing-android-pkg-name");
+		request.androidInstallApp = actionCodeSettings.android.installApp;
+		request.androidMinimumVersionCode = actionCodeSettings.android.minimumVersion;
+		request.androidPackageName = actionCodeSettings.android.packageName;
+	}
+}
+/**
+* @license
+* Copyright 2020 Google LLC
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+/**
+* Updates the password policy cached in the {@link Auth} instance if a policy is already
+* cached for the project or tenant.
+*
+* @remarks
+* We only fetch the password policy if the password did not meet policy requirements and
+* there is an existing policy cached. A developer must call validatePassword at least
+* once for the cache to be automatically updated.
+*
+* @param auth - The {@link Auth} instance.
+*
+* @private
+*/
+async function recachePasswordPolicy(auth) {
+	const authInternal = _castAuth(auth);
+	if (authInternal._getPasswordPolicyInternal()) await authInternal._updatePasswordPolicy();
+}
+/**
+* Sends a password reset email to the given email address. This method does not throw an error when
+* there's no user account with the given email address and
+* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
+* is enabled.
+*
+* @remarks
+* To complete the password reset, call {@link confirmPasswordReset} with the code supplied in
+* the email sent to the user, along with the new password specified by the user.
+*
+* @example
+* ```javascript
+* const actionCodeSettings = {
+*   url: 'https://www.example.com/?email=user@example.com',
+*   iOS: {
+*      bundleId: 'com.example.ios'
+*   },
+*   android: {
+*     packageName: 'com.example.android',
+*     installApp: true,
+*     minimumVersion: '12'
+*   },
+*   handleCodeInApp: true
+* };
+* await sendPasswordResetEmail(auth, 'user@example.com', actionCodeSettings);
+* // Obtain code from user.
+* await confirmPasswordReset('user@example.com', code);
+* ```
+*
+* @param auth - The {@link Auth} instance.
+* @param email - The user's email address.
+* @param actionCodeSettings - The {@link ActionCodeSettings}.
+*
+* @public
+*/
+async function sendPasswordResetEmail(auth, email, actionCodeSettings) {
+	const authInternal = _castAuth(auth);
+	const request = {
+		requestType: "PASSWORD_RESET",
+		email,
+		clientType: "CLIENT_TYPE_WEB"
+	};
+	if (actionCodeSettings) _setActionCodeSettingsOnRequest(authInternal, request, actionCodeSettings);
+	await handleRecaptchaFlow(authInternal, request, "getOobCode", sendPasswordResetEmail$1, "EMAIL_PASSWORD_PROVIDER");
+}
+/**
+* Asynchronously signs in using an email and password.
+*
+* @remarks
+* Fails with an error if the email address and password do not match. When
+* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
+* is enabled, this method fails with "auth/invalid-credential" in case of an invalid
+* email/password.
+*
+* This method is not supported on {@link Auth} instances created with a
+* {@link @firebase/app#FirebaseServerApp}.
+*
+* Note: The user's password is NOT the password used to access the user's email account. The
+* email address serves as a unique identifier for the user, and the password is used to access
+* the user's account in your Firebase project. See also: {@link createUserWithEmailAndPassword}.
+*
+*
+* @param auth - The {@link Auth} instance.
+* @param email - The users email address.
+* @param password - The users password.
+*
+* @public
+*/
+function signInWithEmailAndPassword(auth, email, password) {
+	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
+	return signInWithCredential(getModularInstance(auth), EmailAuthProvider.credential(email, password)).catch(async (error) => {
+		if (error.code === `auth/password-does-not-meet-requirements`) recachePasswordPolicy(auth);
+		throw error;
+	});
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -22083,6 +22220,46 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+/**
+* Sends a verification email to a user.
+*
+* @remarks
+* The verification process is completed by calling {@link applyActionCode}.
+*
+* @example
+* ```javascript
+* const actionCodeSettings = {
+*   url: 'https://www.example.com/?email=user@example.com',
+*   iOS: {
+*      bundleId: 'com.example.ios'
+*   },
+*   android: {
+*     packageName: 'com.example.android',
+*     installApp: true,
+*     minimumVersion: '12'
+*   },
+*   handleCodeInApp: true
+* };
+* await sendEmailVerification(user, actionCodeSettings);
+* // Obtain code from the user.
+* await applyActionCode(auth, code);
+* ```
+*
+* @param user - The user.
+* @param actionCodeSettings - The {@link ActionCodeSettings}.
+*
+* @public
+*/
+async function sendEmailVerification(user, actionCodeSettings) {
+	const userInternal = getModularInstance(user);
+	const request = {
+		requestType: "VERIFY_EMAIL",
+		idToken: await user.getIdToken()
+	};
+	if (actionCodeSettings) _setActionCodeSettingsOnRequest(userInternal.auth, request, actionCodeSettings);
+	const { email } = await sendEmailVerification$1(userInternal.auth, request);
+	if (email !== user.email) await user.reload();
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -55285,6 +55462,23 @@ var LogOut = createLucideIcon("log-out", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Mail = createLucideIcon("mail", [["path", {
+	d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7",
+	key: "132q7q"
+}], ["rect", {
+	x: "2",
+	y: "4",
+	width: "20",
+	height: "16",
+	rx: "2",
+	key: "izxlao"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var MapPin = createLucideIcon("map-pin", [["path", {
 	d: "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0",
 	key: "1r0f0z"
@@ -56059,6 +56253,12 @@ function friendlyAuthError(err) {
 	switch (err?.code) {
 		case "auth/popup-blocked": return "Jendela login Google diblokir browser. Izinkan popup lalu coba lagi.";
 		case "auth/popup-closed-by-user": return "Login dibatalkan sebelum selesai.";
+		case "auth/invalid-email": return "Format email tidak valid.";
+		case "auth/invalid-credential":
+		case "auth/wrong-password":
+		case "auth/user-not-found": return "Email atau password salah. Pastikan akun sudah aktif di Firebase.";
+		case "auth/operation-not-allowed": return "Metode Email/Password belum diaktifkan di Firebase Console.";
+		case "auth/too-many-requests": return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
 		case "auth/network-request-failed": return "Koneksi internet terputus. Coba periksa jaringan lalu ulangi.";
 		default: return "Gagal masuk. Silakan coba beberapa saat lagi.";
 	}
@@ -58573,7 +58773,7 @@ var PhotoCarousel = ({ photos, title, brokenImages, onImageError, onOpen }) => {
 		]
 	});
 };
-var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, childSettings, isAdis, canEdit, isGuest, mapsEnabled, searchValue, onSearchChange, currentUserUid, commentsByEntryKey, openComments, onToggleComments, onAddComment, onDeleteComment, onShareEntry, onOpenCollage, onEditEntry, onDeleteEntry, onCreateStory, onJumpToMap, onOpenLightbox, brokenImages, onImageError }) => {
+var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, childSettings, isAdis, canEdit, isGuest, mapsEnabled, searchValue, onSearchChange, currentUserUid, commentsByEntryKey, openComments, onToggleComments, onAddComment, onDeleteComment, onEditEntry, onDeleteEntry, onCreateStory, onJumpToMap, onOpenLightbox, brokenImages, onImageError }) => {
 	const [viewMode, setViewMode] = import_react$1.useState("feed");
 	const [selectedMonthKey, setSelectedMonthKey] = import_react$1.useState("all");
 	const [searchOpen, setSearchOpen] = import_react$1.useState(false);
@@ -58595,37 +58795,47 @@ var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, chi
 		className: "-mx-4 bg-canvas",
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "px-4 pt-3 pb-2.5 flex items-center justify-between gap-3 bg-white border-b border-blush-border/45",
+				className: "px-4 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between gap-3 bg-white border-b border-blush-border/45",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex items-center gap-2.5 min-w-0",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "w-11 h-11 rounded-full p-[2px] bg-gradient-to-tr from-[#D98FA4] via-[#F2B7C6] to-[#466B5B] shrink-0",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-							src: avatarSrc,
-							alt: childSettings.childName,
-							onError: () => onImageError(avatarSrc),
-							className: "w-full h-full rounded-full object-cover object-[47%_54%] border-2 border-white bg-blush-soft"
-						})
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+						src: avatarSrc,
+						alt: childSettings.childName,
+						onError: () => onImageError(avatarSrc),
+						className: "w-10 h-10 rounded-full object-cover object-[47%_54%] border border-blush-border bg-blush-soft shrink-0"
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "min-w-0",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "font-editorial text-[16px] font-semibold text-ink leading-tight truncate",
+							className: "font-editorial text-[17px] font-semibold text-ink leading-tight truncate",
 							children: ["Cerita ", childSettings.childName]
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "text-[11.5px] text-ink-muted truncate tabular-nums",
 							children: [
-								currentAge ? `${currentAge} · ` : "",
-								allEntriesCount,
-								" cerita"
-							]
+								currentAge,
+								`${allEntriesCount} cerita`,
+								isGuest ? "Tamu" : ""
+							].filter(Boolean).join(" · ")
 						})]
 					})]
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onClick: () => setSearchOpen((prev) => !prev),
-					"aria-label": "Cari cerita",
-					className: `w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 ${searchOpen || searchValue ? "bg-blush text-blush-ink" : "text-ink-muted hover:bg-blush-soft hover:text-blush-ink"}`,
-					children: /* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "w-[18px] h-[18px]" })
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-1 shrink-0",
+					children: [canEdit && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onCreateStory,
+						"aria-label": "Tulis cerita",
+						title: "Tulis cerita",
+						className: "w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-blush-soft hover:text-blush-ink transition-colors",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(Plus, {
+							className: "w-[21px] h-[21px]",
+							strokeWidth: 2
+						})
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setSearchOpen((prev) => !prev),
+						"aria-label": "Cari cerita",
+						className: `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${searchOpen || searchValue ? "bg-blush text-blush-ink" : "text-ink-muted hover:bg-blush-soft hover:text-blush-ink"}`,
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "w-[18px] h-[18px]" })
+					})]
 				})]
 			}),
 			(searchOpen || searchValue) && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -58651,69 +58861,24 @@ var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, chi
 					]
 				})
 			}),
-			monthGroups.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "bg-white border-b border-blush-border/55 pt-3 pb-3",
+			monthGroups.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "bg-white border-b border-blush-border/45 py-2.5",
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-start gap-3 overflow-x-auto no-scrollbar px-4",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					className: "flex items-center gap-1.5 overflow-x-auto no-scrollbar px-4",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setSelectedMonthKey("all"),
+						className: `h-8 px-3.5 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors ${selectedMonthKey === "all" ? "bg-blush text-blush-ink" : "bg-surface-subtle text-ink-muted hover:text-ink"}`,
+						children: "Semua"
+					}), monthGroups.map((group) => {
+						const isSelected = selectedMonthKey === group.key;
+						return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
-							onClick: () => onOpenCollage(activeMonth ? "month" : monthGroups.length >= 2 ? "all" : "month", activeMonth?.key || monthGroups[0]?.key),
-							className: "flex flex-col items-center gap-1.5 shrink-0 w-[64px]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "w-[60px] h-[60px] rounded-full p-[2.5px] bg-gradient-to-tr from-[#D98FA4] via-[#EFA7BC] to-[#C8D9D0] flex items-center justify-center",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "w-full h-full rounded-full bg-blush-soft border-2 border-white flex items-center justify-center text-blush-ink",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-5 h-5 text-blush-accent" })
-								})
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "text-[11px] font-semibold text-blush-ink leading-tight truncate w-full text-center",
-								children: "Kolase"
-							})]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => setSelectedMonthKey("all"),
-							className: "flex flex-col items-center gap-1.5 shrink-0 w-[64px]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: `w-[60px] h-[60px] rounded-full p-[2.5px] flex items-center justify-center transition-colors ${selectedMonthKey === "all" ? "bg-gradient-to-tr from-[#9A4D65] via-[#D98FA4] to-[#466B5B]" : "bg-blush-border"}`,
-								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "w-full h-full rounded-full overflow-hidden border-2 border-white bg-sage-tint flex items-center justify-center text-[11px] font-bold text-sage",
-									children: "Semua"
-								})
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: `text-[11px] leading-tight truncate w-full text-center ${selectedMonthKey === "all" ? "font-semibold text-ink" : "font-medium text-ink-muted"}`,
-								children: "Semua"
-							})]
-						}),
-						monthGroups.map((group) => {
-							const isSelected = selectedMonthKey === group.key;
-							const cover = group.previewPhotos[0];
-							const showCover = cover && !brokenImages[cover];
-							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => setSelectedMonthKey((prev) => prev === group.key ? "all" : group.key),
-								className: "flex flex-col items-center gap-1.5 shrink-0 w-[64px]",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: `w-[60px] h-[60px] rounded-full p-[2.5px] flex items-center justify-center transition-colors ${isSelected ? "bg-gradient-to-tr from-[#9A4D65] via-[#D98FA4] to-[#466B5B]" : "bg-blush-border/90"}`,
-									children: showCover ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-										src: cover,
-										alt: group.label,
-										loading: "lazy",
-										referrerPolicy: "no-referrer",
-										onError: () => onImageError(cover),
-										className: "w-full h-full rounded-full object-cover border-2 border-white bg-blush-soft"
-									}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "w-full h-full rounded-full border-2 border-white bg-blush-soft flex items-center justify-center font-editorial text-[13px] font-semibold text-blush-ink tabular-nums",
-										children: group.entries.length
-									})
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: `text-[11px] leading-tight truncate w-full text-center ${isSelected ? "font-semibold text-ink" : "font-medium text-ink-muted"}`,
-									children: shortMonthLabel(group.label)
-								})]
-							}, group.key);
-						})
-					]
+							onClick: () => setSelectedMonthKey((prev) => prev === group.key ? "all" : group.key),
+							className: `h-8 px-3.5 rounded-full text-[12px] whitespace-nowrap shrink-0 transition-colors tabular-nums ${isSelected ? "bg-blush text-blush-ink font-semibold" : "bg-surface-subtle text-ink-muted hover:text-ink font-medium"}`,
+							children: shortMonthLabel(group.label)
+						}, group.key);
+					})]
 				})
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -58733,20 +58898,20 @@ var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, chi
 				})]
 			}),
 			activeMonth && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "px-4 py-2 bg-blush-soft/75 border-b border-blush-border/50 flex items-center justify-between gap-2 text-xs",
+				className: "px-4 py-2 bg-blush-soft/70 border-b border-blush-border/45 flex items-center justify-between gap-2 text-xs",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-					className: "font-semibold text-blush-ink truncate",
+					className: "font-semibold text-blush-ink truncate tabular-nums",
 					children: [
 						activeMonth.label,
 						" · ",
 						activeMonth.entries.length,
 						" cerita"
 					]
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
-					onClick: () => onOpenCollage("month", activeMonth.key),
-					className: "h-7 px-2.5 rounded-full bg-white border border-blush-border text-[11px] font-semibold text-blush-ink inline-flex items-center gap-1 shrink-0",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-3 h-3 text-blush-accent" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Story bulan ini" })]
+					onClick: () => setSelectedMonthKey("all"),
+					className: "text-[11.5px] font-medium text-ink-muted hover:text-blush-ink shrink-0",
+					children: "Tampilkan semua"
 				})]
 			}),
 			loading ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -58841,38 +59006,32 @@ var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, chi
 								className: "px-3.5 py-2.5 flex items-center justify-between gap-2.5 relative",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center gap-2.5 min-w-0",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "w-9 h-9 rounded-full p-[1.5px] bg-gradient-to-tr from-[#D98FA4] to-[#C8D9D0] shrink-0",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-											src: avatarSrc,
-											alt: childSettings.childName,
-											onError: () => onImageError(avatarSrc),
-											className: "w-full h-full rounded-full object-cover object-[47%_54%] border border-white bg-blush-soft"
-										})
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+										src: avatarSrc,
+										alt: childSettings.childName,
+										onError: () => onImageError(avatarSrc),
+										className: "w-8 h-8 rounded-full object-cover object-[47%_54%] border border-blush-border bg-blush-soft shrink-0"
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "min-w-0",
 										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "flex items-baseline gap-1.5 min-w-0",
-											children: /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "text-[13.5px] font-semibold text-ink truncate",
-												children: ["Cerita ", childSettings.childName]
-											})
+											className: "text-[13.5px] font-semibold text-ink truncate leading-tight",
+											children: entry.title
 										}), displayLocation ? hasPin && mapsEnabled ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
 											onClick: () => onJumpToMap(entry.key),
-											className: "flex items-center gap-1 text-[11.5px] text-sage font-medium truncate max-w-[230px]",
+											className: "flex items-center gap-1 text-[11.5px] text-sage font-medium truncate max-w-[250px] mt-0.5",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx(MapPin, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "truncate",
 												children: displayLocation
 											})]
 										}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex items-center gap-1 text-[11.5px] text-ink-muted truncate max-w-[230px]",
+											className: "flex items-center gap-1 text-[11.5px] text-ink-muted truncate max-w-[250px] mt-0.5",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx(MapPin, { className: "w-3 h-3 text-sage shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "truncate",
 												children: displayLocation
 											})]
 										}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "text-[11.5px] text-ink-soft tabular-nums truncate",
+											className: "text-[11.5px] text-ink-soft tabular-nums truncate mt-0.5",
 											children: [formatDateIndo(entry.date), age ? ` · ${age}` : ""]
 										})]
 									})]
@@ -58921,12 +59080,12 @@ var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, chi
 									subtitle: `${formatDateIndo(entry.date)}${age ? ` · ${childSettings.childName} ${age}` : ""}`
 								})
 							}) : !videoSrc ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "px-6 py-10 bg-gradient-to-br from-blush-soft via-white to-sage-tint/55 border-y border-blush-border/45 text-center",
+								className: "px-6 py-9 bg-gradient-to-br from-blush-soft via-white to-sage-tint/55 border-y border-blush-border/45 text-center",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-									className: "font-editorial italic text-[1.5rem] leading-snug font-semibold text-ink",
+									className: "font-editorial italic text-[1.4rem] leading-snug font-semibold text-ink",
 									children: entry.title
 								}), age && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-									className: "mt-2 text-xs font-medium text-sage",
+									className: "mt-1.5 text-xs font-medium text-sage",
 									children: [
 										childSettings.childName,
 										" ",
@@ -58948,94 +59107,73 @@ var MobileInstagramFeed = ({ entries, monthGroups, allEntriesCount, loading, chi
 								}) : null]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "px-2 pt-1.5 flex items-center justify-between gap-2",
+								className: "px-2 pt-1 flex items-center justify-between gap-2",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center",
-									children: [
-										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-											type: "button",
-											onClick: () => onToggleComments(entry.key),
-											"aria-label": "Komentar",
-											className: `h-11 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors ${commentsOpen ? "text-blush-ink" : "text-ink hover:text-blush-ink"}`,
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx(MessageCircle, {
-												className: "w-[22px] h-[22px]",
-												strokeWidth: 1.75
-											}), entryComments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "tabular-nums text-[12.5px]",
-												children: entryComments.length
-											})]
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => onShareEntry(entry),
-											"aria-label": "Bagikan ke Instagram Story",
-											title: "Bagikan ke Story",
-											className: "h-11 w-11 rounded-full inline-flex items-center justify-center text-ink hover:text-blush-ink transition-colors",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(Send, {
-												className: "w-[20px] h-[20px]",
-												strokeWidth: 1.75
-											})
-										}),
-										hasPin && mapsEnabled && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => onJumpToMap(entry.key),
-											"aria-label": "Lihat di Peta",
-											title: "Lihat di Peta",
-											className: "h-11 w-11 rounded-full inline-flex items-center justify-center text-ink hover:text-sage transition-colors",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(MapPin, {
-												className: "w-[20px] h-[20px]",
-												strokeWidth: 1.75
-											})
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => onToggleComments(entry.key),
+										"aria-label": "Komentar",
+										className: `h-11 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors ${commentsOpen ? "text-blush-ink" : "text-ink hover:text-blush-ink"}`,
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(MessageCircle, {
+											className: "w-[21px] h-[21px]",
+											strokeWidth: 1.75
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "tabular-nums text-[12.5px]",
+											children: entryComments.length > 0 ? entryComments.length : "Komentar"
+										})]
+									}), hasPin && mapsEnabled && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => onJumpToMap(entry.key),
+										"aria-label": "Lihat di Peta",
+										title: "Lihat di Peta",
+										className: "h-11 w-11 rounded-full inline-flex items-center justify-center text-ink hover:text-sage transition-colors",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(MapPin, {
+											className: "w-[19px] h-[19px]",
+											strokeWidth: 1.75
 										})
-									]
+									})]
 								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 									className: "pr-2 text-[11.5px] font-medium text-ink-soft tabular-nums",
 									children: formatDateIndo(entry.date)
 								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "px-4 pb-3.5 flex flex-col gap-1.5",
-								children: [
-									entry.photoUrls.length > 0 || videoSrc ? /* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-										className: "font-editorial text-[17px] font-semibold leading-snug text-ink",
-										children: entry.title
-									}) : null,
-									entry.body && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-										className: "text-[14px] leading-[1.6] text-[#2F3834] whitespace-pre-wrap",
-										children: [isLongBody && !bodyExpanded ? `${entry.body.slice(0, 140).trimEnd()}... ` : entry.body, isLongBody && !bodyExpanded && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => setExpandedCaptions((prev) => ({
-												...prev,
-												[entry.key]: true
-											})),
-											className: "text-ink-soft font-medium hover:text-blush-ink",
-											children: "selengkapnya"
-										})]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-ink-soft pt-0.5",
-										children: [age && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "font-medium text-sage",
-											children: [
-												childSettings.childName,
-												" ",
-												age
-											]
-										}), entryComments.length > 0 && !commentsOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [age && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											"aria-hidden": "true",
-											children: "·"
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-											type: "button",
-											onClick: () => onToggleComments(entry.key),
-											className: "text-ink-muted font-medium hover:text-blush-ink tabular-nums",
-											children: [
-												"Lihat ",
-												entryComments.length,
-												" komentar"
-											]
-										})] })]
-									})
-								]
+								className: "px-4 pb-4 flex flex-col gap-1.5",
+								children: [entry.body && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "text-[14px] leading-[1.6] text-[#2F3834] whitespace-pre-wrap",
+									children: [isLongBody && !bodyExpanded ? `${entry.body.slice(0, 140).trimEnd()}... ` : entry.body, isLongBody && !bodyExpanded && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => setExpandedCaptions((prev) => ({
+											...prev,
+											[entry.key]: true
+										})),
+										className: "text-ink-soft font-medium hover:text-blush-ink",
+										children: "selengkapnya"
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-ink-soft pt-0.5",
+									children: [age && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "font-medium text-sage",
+										children: [
+											childSettings.childName,
+											" ",
+											age
+										]
+									}), entryComments.length > 0 && !commentsOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [age && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => onToggleComments(entry.key),
+										className: "text-ink-muted font-medium hover:text-blush-ink tabular-nums",
+										children: [
+											"Lihat ",
+											entryComments.length,
+											" komentar"
+										]
+									})] })]
+								})]
 							}),
 							commentsOpen && /* @__PURE__ */ import_jsx_runtime.jsx(CommentsSection, {
 								comments: entryComments,
@@ -62433,7 +62571,9 @@ var CapacitorHttpPluginWeb = class extends WebPlugin {
 };
 registerPlugin("CapacitorHttp", { web: () => new CapacitorHttpPluginWeb() });
 // node_modules/@capacitor/app/dist/esm/index.js
-var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-B22KEyAs.js").then((m) => new m.AppWeb()), []) });
+var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-CdkD7anw.js").then((m) => new m.AppWeb()), []) });
+// node_modules/@capacitor/browser/dist/esm/index.js
+var Browser = registerPlugin("Browser", { web: () => __vitePreload(() => import("./web-Cm66djxP.js").then((m) => new m.BrowserWeb()), []) });
 // node_modules/@capacitor/status-bar/dist/esm/definitions.js
 var Style;
 (function(Style) {
@@ -62499,6 +62639,17 @@ async function initNativeShell() {
 		await StatusBar.setBackgroundColor({ color: "#FCF8F9" });
 		await StatusBar.setStyle({ style: Style.Light });
 	} catch {}
+}
+async function openInAppBrowser(url) {
+	if (!isNativeApp()) {
+		window.location.href = url;
+		return;
+	}
+	await Browser.open({
+		url,
+		toolbarColor: "#FCF8F9",
+		presentationStyle: "fullscreen"
+	});
 }
 function registerNativeBackHandler(onBack) {
 	if (!isNativeApp()) return () => {};
@@ -62592,6 +62743,7 @@ async function testConnection() {
 testConnection();
 // src/App.tsx
 var MAPS_API_KEY = "AIzaSyBqxoJk3-HmxSkAnkz1kfjdMMMh5FoRqSU";
+var LIVE_WEB_APP_URL = "https://ais-pre-3aqo5bbvswgxbokwhrk5nu-125647240787.asia-southeast1.run.app";
 function App() {
 	const [authReady, setAuthReady] = import_react$1.useState(false);
 	const [user, setUser] = import_react$1.useState(null);
@@ -62602,6 +62754,14 @@ function App() {
 	const [guestPasswordInput, setGuestPasswordInput] = import_react$1.useState("");
 	const [showGuestPassword, setShowGuestPassword] = import_react$1.useState(false);
 	const [guestBusy, setGuestBusy] = import_react$1.useState(false);
+	const [showEmailForm, setShowEmailForm] = import_react$1.useState(false);
+	const [emailInput, setEmailInput] = import_react$1.useState("");
+	const [emailPasswordInput, setEmailPasswordInput] = import_react$1.useState("");
+	const [showEmailPassword, setShowEmailPassword] = import_react$1.useState(false);
+	const [emailBusy, setEmailBusy] = import_react$1.useState(false);
+	const [emailResetBusy, setEmailResetBusy] = import_react$1.useState(false);
+	const [emailNotice, setEmailNotice] = import_react$1.useState("");
+	const [verifyBusy, setVerifyBusy] = import_react$1.useState(false);
 	const guestSigningInRef = import_react$1.useRef(false);
 	const [mapsQuotaExceeded, setMapsQuotaExceeded] = import_react$1.useState(false);
 	const [capsulesLoading, setCapsulesLoading] = import_react$1.useState(false);
@@ -62868,6 +63028,7 @@ function App() {
 	import_react$1.useEffect(() => {
 		if (!authReady || !user) return;
 		if (user.isAnonymous && guestSigningInRef.current) return;
+		if (!user.isAnonymous && !user.emailVerified) return;
 		loadCapsulesForUser(user).catch(() => {
 			pushToast("Gagal memuat data.", "error");
 		});
@@ -63124,13 +63285,89 @@ function App() {
 	const handleGoogleSignIn = async () => {
 		setAuthBusy(true);
 		setAuthError("");
+		setEmailNotice("");
 		try {
+			if (isNativeApp()) {
+				await openInAppBrowser(LIVE_WEB_APP_URL);
+				pushToast("Membuka Cerita Adis di Chrome agar login Google tidak diblokir.");
+				return;
+			}
 			await signInWithPopup(auth, googleProvider);
 		} catch (err) {
-			if (isNativeApp()) setAuthError("Login Google di aplikasi Android dibatasi oleh WebView. Silakan masuk sebagai Tamu menggunakan password, atau buka versi web untuk mengedit.");
-			else setAuthError(friendlyAuthError(err));
+			setAuthError(friendlyAuthError(err));
 		} finally {
 			setAuthBusy(false);
+		}
+	};
+	const handleEmailSignIn = async (e) => {
+		e.preventDefault();
+		const cleanedEmail = emailInput.trim().toLowerCase();
+		if (!cleanedEmail || !emailPasswordInput) {
+			setAuthError("Isi email dan password terlebih dahulu.");
+			return;
+		}
+		setEmailBusy(true);
+		setAuthError("");
+		setEmailNotice("");
+		try {
+			const cred = await signInWithEmailAndPassword(auth, cleanedEmail, emailPasswordInput);
+			setEmailPasswordInput("");
+			setShowEmailForm(false);
+			if (!cred.user.emailVerified) try {
+				await sendEmailVerification(cred.user);
+			} catch {}
+		} catch (err) {
+			setAuthError(friendlyAuthError(err));
+		} finally {
+			setEmailBusy(false);
+		}
+	};
+	const handleEmailPasswordReset = async () => {
+		const cleanedEmail = emailInput.trim().toLowerCase();
+		if (!cleanedEmail) {
+			setAuthError("Masukkan email terlebih dahulu untuk mengirim link atur/lupa password.");
+			return;
+		}
+		setEmailResetBusy(true);
+		setAuthError("");
+		setEmailNotice("");
+		try {
+			await sendPasswordResetEmail(auth, cleanedEmail);
+			setEmailNotice(`Link atur/reset password sudah dikirim ke ${cleanedEmail}. Cek kotak masuk atau spam.`);
+		} catch (err) {
+			setAuthError(friendlyAuthError(err));
+		} finally {
+			setEmailResetBusy(false);
+		}
+	};
+	const handleResendVerification = async () => {
+		if (!auth.currentUser) return;
+		setVerifyBusy(true);
+		try {
+			await sendEmailVerification(auth.currentUser);
+			pushToast(`Link verifikasi dikirim ke ${auth.currentUser.email}.`);
+		} catch {
+			pushToast("Gagal mengirim ulang. Tunggu sebentar lalu coba lagi.", "error");
+		} finally {
+			setVerifyBusy(false);
+		}
+	};
+	const handleRefreshVerification = async () => {
+		if (!auth.currentUser) return;
+		setVerifyBusy(true);
+		try {
+			await auth.currentUser.reload();
+			await auth.currentUser.getIdToken(true);
+			const refreshed = auth.currentUser;
+			if (refreshed.emailVerified) {
+				setUser(refreshed);
+				await loadCapsulesForUser(refreshed);
+				pushToast("Email terverifikasi! Selamat datang.");
+			} else pushToast("Email belum terverifikasi. Klik link di inbox dulu ya.", "error");
+		} catch {
+			pushToast("Gagal memeriksa status verifikasi.", "error");
+		} finally {
+			setVerifyBusy(false);
 		}
 	};
 	const handleGuestSignIn = async (e) => {
@@ -63908,7 +64145,7 @@ function App() {
 					onClick: toggleAllMonths,
 					className: "h-9 px-3.5 rounded-full border border-blush-border bg-white text-[12.5px] font-medium text-ink-muted hover:text-blush-ink hover:border-blush-accent hover:bg-blush-soft transition-colors inline-flex items-center gap-1.5",
 					children: allMonthsExpanded ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(ChevronRight, { className: "w-3.5 h-3.5 text-blush-accent" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Tutup semua" })] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "w-3.5 h-3.5 text-sage" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Buka semua" })] })
-				}), totalCount > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				}), totalCount > 0 && !isNativeApp() && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					onClick: () => setCollageModal({
 						mode: monthGroups.length >= 2 ? "all" : "month",
@@ -64078,7 +64315,7 @@ function App() {
 											className: "tabular-nums",
 											children: entryComments.length > 0 ? `${entryComments.length} komentar` : "Komentar"
 										})]
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									}), !isNativeApp() && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
 										onClick: () => setShareEntry(entry),
 										title: "Bagikan ke Instagram Story",
@@ -64267,9 +64504,9 @@ function App() {
 				] })
 			}),
 			user && /* @__PURE__ */ import_jsx_runtime.jsx("header", {
-				className: "sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-blush-border/70 pt-[env(safe-area-inset-top,0px)]",
+				className: "hidden md:block sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-blush-border/70 pt-[env(safe-area-inset-top,0px)]",
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "max-w-[1120px] mx-auto h-[54px] md:h-[60px] px-4 sm:px-5 flex items-center justify-between gap-4 md:gap-8",
+					className: "max-w-[1120px] mx-auto h-[60px] px-5 flex items-center justify-between gap-8",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
@@ -64278,59 +64515,31 @@ function App() {
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
 								src: "/assets/aistudio/f8440f80-6935-476d-8c61-710a2e4935ed_48d22601.webp",
 								alt: `Logo Cerita ${childSettings.childName}`,
-								className: "w-8 h-8 md:w-9 md:h-9 object-contain shrink-0 drop-shadow-[0_1px_2px_rgba(29,36,33,0.12)] transition-transform group-hover:scale-105"
+								className: "w-9 h-9 object-contain shrink-0 drop-shadow-[0_1px_2px_rgba(29,36,33,0.12)] transition-transform group-hover:scale-105"
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Cerita ", childSettings.childName] })]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "hidden md:block" }),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "shrink-0 flex items-center gap-1.5 md:gap-2",
+							className: "shrink-0 flex items-center gap-2",
 							children: [
 								!isNativeApp() && /* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { variant: "compact" }),
 								isGuest ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 									className: "h-8 px-3 rounded-full bg-blush border border-blush-border text-[12px] font-semibold text-blush-ink inline-flex items-center",
 									children: "Tamu"
-								}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										disabled: authBusy || isBlocked,
-										onClick: handleHeaderCta,
-										title: headerCtaLabel,
-										"aria-label": headerCtaLabel,
-										className: "md:hidden w-10 h-10 rounded-full text-ink hover:bg-blush-soft hover:text-blush-ink transition-colors inline-flex items-center justify-center disabled:opacity-60",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Plus, {
-											className: "w-[22px] h-[22px]",
-											strokeWidth: 2
-										})
-									}),
-									activeCapsule && timelineEntries.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => setCollageModal({
-											mode: monthGroups.length >= 2 ? "all" : "month",
-											monthKey: monthGroups[0]?.key
-										}),
-										title: "Buat Kolase Story",
-										"aria-label": "Buat Kolase Story",
-										className: "md:hidden w-10 h-10 rounded-full text-blush-ink hover:bg-blush-soft transition-colors inline-flex items-center justify-center",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-[19px] h-[19px] text-blush-accent" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										disabled: authBusy || isBlocked,
-										onClick: handleHeaderCta,
-										className: "hidden md:inline-flex items-center justify-center h-9 px-4 rounded-lg bg-sage text-[13px] font-semibold text-white hover:bg-sage-hover transition-colors whitespace-nowrap shrink-0 disabled:opacity-60",
-										children: headerCtaLabel
-									})
-								] }),
+								}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: authBusy || isBlocked,
+									onClick: handleHeaderCta,
+									className: "inline-flex items-center justify-center h-9 px-4 rounded-lg bg-sage text-[13px] font-semibold text-white hover:bg-sage-hover transition-colors whitespace-nowrap shrink-0 disabled:opacity-60",
+									children: headerCtaLabel
+								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 									type: "button",
 									onClick: () => void signOut(auth),
 									title: "Keluar",
 									"aria-label": "Keluar",
-									className: "h-10 w-10 md:h-9 md:w-auto md:px-3 rounded-full md:rounded-lg md:border md:border-line-strong md:bg-white text-[13px] font-medium text-ink-muted hover:text-danger md:hover:border-[#F2CCCC] hover:bg-danger-tint transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(LogOut, { className: "w-[19px] h-[19px] md:w-4 md:h-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "hidden md:inline",
-										children: "Keluar"
-									})]
+									className: "h-9 px-3 rounded-lg border border-line-strong bg-white text-[13px] font-medium text-ink-muted hover:text-danger hover:border-[#F2CCCC] hover:bg-danger-tint transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(LogOut, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Keluar" })]
 								})
 							]
 						})
@@ -64338,14 +64547,14 @@ function App() {
 				})
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("main", {
-				className: !user && authReady ? "flex-1 w-full bg-[radial-gradient(ellipse_at_top_left,#F9E9EF_0%,#FCF8F9_46%,transparent_72%),radial-gradient(ellipse_at_top_right,#EAF1ED_0%,#FCF8F9_58%,#FFFFFF_100%)] flex items-center justify-center px-5 py-10 sm:py-14" : activeTab === "timeline" ? "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-0 md:pt-7 pb-28 md:pb-28" : "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-5 md:pt-7 pb-28 md:pb-28",
+				className: !user && authReady ? "flex-1 w-full bg-[radial-gradient(ellipse_at_top_left,#F9E9EF_0%,#FCF8F9_46%,transparent_72%),radial-gradient(ellipse_at_top_right,#EAF1ED_0%,#FCF8F9_58%,#FFFFFF_100%)] flex items-center justify-center px-5 py-6 sm:py-12 min-h-[100dvh]" : activeTab === "timeline" ? "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-0 md:pt-7 pb-28" : "flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-5 pt-[calc(18px+env(safe-area-inset-top,0px))] md:pt-7 pb-28",
 				children: !authReady ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 					className: "py-20 text-center text-sm text-ink-muted",
 					children: "Memuat..."
 				}) : !user ? /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-					className: "w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-12 lg:gap-16 items-center",
+					className: "w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-8 lg:gap-16 items-center",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col items-center lg:items-start text-center lg:text-left gap-8",
+						className: "flex flex-col items-center lg:items-start text-center lg:text-left gap-6 lg:gap-8",
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex flex-col items-center lg:items-start",
@@ -64410,16 +64619,93 @@ function App() {
 								className: "w-full max-w-[320px] rounded-xl border border-[#F2CCCC] bg-danger-tint px-4 py-3 text-sm text-danger",
 								children: authError
 							}),
+							emailNotice && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "w-full max-w-[320px] rounded-xl border border-sage-border bg-sage-tint px-4 py-3 text-xs text-sage-hover leading-relaxed",
+								children: emailNotice
+							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "w-full max-w-[300px] flex flex-col gap-3",
+								className: "w-full max-w-[300px] flex flex-col gap-2.5",
 								children: [
+									!showEmailForm ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										disabled: authBusy || guestBusy || emailBusy,
+										onClick: () => {
+											setShowEmailForm(true);
+											setShowGuestForm(false);
+											setAuthError("");
+											setEmailNotice("");
+										},
+										className: "h-12 w-full px-5 rounded-full border border-sage-border bg-sage text-[14.5px] font-semibold text-white shadow-[0_8px_24px_-12px_rgba(70,107,91,0.42)] hover:bg-sage-hover transition-all inline-flex items-center justify-center gap-2.5 disabled:opacity-60",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mail, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Masuk dengan Email" })]
+									}) : /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+										onSubmit: (e) => void handleEmailSignIn(e),
+										className: "w-full rounded-2xl border border-sage-border bg-white/95 p-3.5 shadow-[0_8px_24px_-16px_rgba(38,24,30,0.2)] flex flex-col gap-2.5",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex items-center justify-between gap-2",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "text-xs font-semibold text-sage inline-flex items-center gap-1.5",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mail, { className: "w-3.5 h-3.5" }), "Masuk dengan Email"]
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => {
+														setShowEmailForm(false);
+														setEmailPasswordInput("");
+													},
+													className: "text-[11px] text-ink-soft hover:text-ink",
+													children: "Batal"
+												})]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "email",
+												required: true,
+												autoComplete: "email",
+												value: emailInput,
+												onChange: (e) => setEmailInput(e.target.value),
+												placeholder: "Email akun (mis. email pemilik)",
+												autoFocus: true,
+												className: "w-full h-10 rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-ink-soft focus:border-sage focus:outline-none focus:ring-2 focus:ring-sage-tint"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "relative",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+													type: showEmailPassword ? "text" : "password",
+													required: true,
+													autoComplete: "current-password",
+													value: emailPasswordInput,
+													onChange: (e) => setEmailPasswordInput(e.target.value),
+													placeholder: "Password",
+													className: "w-full h-10 rounded-xl border border-line-strong bg-white pl-3.5 pr-10 text-sm text-ink placeholder:text-ink-soft focus:border-sage focus:outline-none focus:ring-2 focus:ring-sage-tint"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => setShowEmailPassword((v) => !v),
+													"aria-label": showEmailPassword ? "Sembunyikan password" : "Tampilkan password",
+													className: "absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink p-1",
+													children: showEmailPassword ? /* @__PURE__ */ import_jsx_runtime.jsx(EyeOff, { className: "w-4 h-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Eye, { className: "w-4 h-4" })
+												})]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "submit",
+												disabled: emailBusy || !emailInput.trim() || !emailPasswordInput,
+												className: "h-10 w-full rounded-xl bg-sage text-white text-sm font-semibold hover:bg-sage-hover transition-colors disabled:opacity-50",
+												children: emailBusy ? "Memeriksa..." : "Masuk"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												disabled: emailResetBusy,
+												onClick: () => void handleEmailPasswordReset(),
+												className: "text-[11.5px] font-medium text-sage hover:underline text-center disabled:opacity-50",
+												children: emailResetBusy ? "Mengirim..." : "Lupa / Atur Password lewat Email"
+											})
+										]
+									}),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
-										disabled: authBusy || guestBusy,
+										disabled: authBusy || guestBusy || emailBusy,
 										onClick: () => void handleGoogleSignIn(),
-										className: "h-12 w-full px-5 rounded-full border border-line-strong bg-white text-[15px] font-semibold text-ink shadow-[0_8px_24px_-12px_rgba(29,36,33,0.18)] hover:border-sage hover:shadow-[0_12px_28px_-12px_rgba(70,107,91,0.28)] hover:-translate-y-0.5 active:translate-y-0 transition-all inline-flex items-center justify-center gap-3 disabled:opacity-60",
+										className: "h-11 w-full px-5 rounded-full border border-line-strong bg-white text-[14px] font-semibold text-ink shadow-[0_6px_18px_-12px_rgba(29,36,33,0.16)] hover:border-sage transition-all inline-flex items-center justify-center gap-2.5 disabled:opacity-60",
 										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-											className: "w-5 h-5 shrink-0",
+											className: "w-4 h-4 shrink-0",
 											viewBox: "0 0 24 24",
 											children: [
 												/* @__PURE__ */ import_jsx_runtime.jsx("path", {
@@ -64451,10 +64737,12 @@ function App() {
 									}),
 									!showGuestForm ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
-										disabled: authBusy || guestBusy,
+										disabled: authBusy || guestBusy || emailBusy,
 										onClick: () => {
 											setShowGuestForm(true);
+											setShowEmailForm(false);
 											setAuthError("");
+											setEmailNotice("");
 										},
 										className: "h-11 w-full px-5 rounded-full border border-blush-border bg-blush-soft/85 text-[14px] font-semibold text-blush-ink hover:bg-blush hover:border-blush-accent transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60",
 										children: [/* @__PURE__ */ import_jsx_runtime.jsx(KeyRound, { className: "w-4 h-4 text-blush-accent" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Masuk sebagai Tamu" })]
@@ -64517,7 +64805,7 @@ function App() {
 							})
 						]
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "relative w-full max-w-[380px] mx-auto lg:ml-auto lg:mr-2 py-3",
+						className: "hidden lg:block relative w-full max-w-[380px] mx-auto lg:ml-auto lg:mr-2 py-3",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							"aria-hidden": "true",
 							className: "absolute inset-x-3 inset-y-4 rounded-[8px] bg-blush border border-blush-border -rotate-[3deg] shadow-sm"
@@ -64540,6 +64828,54 @@ function App() {
 							})]
 						})]
 					})]
+				}) : !isGuest && !user.emailVerified ? /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					className: "max-w-[440px] mx-auto mt-12 bg-white border border-blush-border rounded-2xl p-7 text-center shadow-xs flex flex-col items-center gap-4",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "w-12 h-12 rounded-full bg-blush-soft border border-blush-border flex items-center justify-center text-blush-ink",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Mail, { className: "w-6 h-6" })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+							className: "font-editorial text-2xl font-semibold text-ink mb-1.5",
+							children: "Verifikasi Email Dulu"
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+							className: "text-sm text-ink-muted leading-relaxed",
+							children: [
+								"Kami perlu memastikan email",
+								" ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+									className: "text-ink",
+									children: user.email
+								}),
+								" benar milikmu sebelum membuka hak edit diary. Cek kotak masuk atau folder spam, klik link verifikasi, lalu tekan tombol di bawah."
+							]
+						})] }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-col w-full gap-2.5",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: verifyBusy,
+									onClick: () => void handleRefreshVerification(),
+									className: "h-11 w-full rounded-xl bg-sage text-sm font-semibold text-white hover:bg-sage-hover disabled:opacity-60",
+									children: verifyBusy ? "Memeriksa..." : "Saya sudah verifikasi"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: verifyBusy,
+									onClick: () => void handleResendVerification(),
+									className: "h-10 w-full rounded-xl border border-blush-border bg-blush-soft text-sm font-semibold text-blush-ink hover:bg-blush disabled:opacity-60",
+									children: "Kirim ulang link verifikasi"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => void signOut(auth),
+									className: "h-9 text-xs font-semibold text-ink-muted hover:text-danger",
+									children: "Keluar"
+								})
+							]
+						})
+					]
 				}) : isBlocked ? /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 					className: "max-w-[440px] mx-auto mt-12 bg-white border border-line rounded-2xl p-8 text-center",
 					children: [
@@ -64608,11 +64944,6 @@ function App() {
 						})),
 						onAddComment: handleAddComment,
 						onDeleteComment: requestDeleteComment,
-						onShareEntry: (entry) => setShareEntry(entry),
-						onOpenCollage: (mode, monthKey) => setCollageModal({
-							mode,
-							monthKey
-						}),
 						onEditEntry: handleEditEntry,
 						onDeleteEntry: handleDeleteEntry,
 						onCreateStory: () => setEntryModal({
@@ -65152,7 +65483,7 @@ function App() {
 				})
 			}),
 			user && /* @__PURE__ */ import_jsx_runtime.jsx("footer", {
-				className: "max-w-[1120px] w-full mx-auto px-4 sm:px-5 pt-5 pb-24 md:pb-10 border-t border-blush-border/70 text-xs text-ink-soft flex flex-wrap justify-between gap-2",
+				className: "hidden md:flex max-w-[1120px] w-full mx-auto px-5 pt-5 pb-10 border-t border-blush-border/70 text-xs text-ink-soft flex-wrap justify-between gap-2",
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 					className: "inline-flex items-center gap-2",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
@@ -65162,10 +65493,10 @@ function App() {
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Cerita ", childSettings.childName] })]
 				})
 			}),
-			user && activeCapsule && !isBlocked && /* @__PURE__ */ import_jsx_runtime.jsx("nav", {
+			user && activeCapsule && !isBlocked && /* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
 				"aria-label": "Navigasi",
-				className: `fixed bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[390px] lg:w-[30vw] lg:min-w-[340px] lg:max-w-[460px] rounded-full bg-white/60 backdrop-blur-xl backdrop-saturate-150 border border-white/80 ring-1 ring-blush-border/60 shadow-[0_14px_38px_-12px_rgba(38,24,30,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] p-1.5 grid gap-1 ${isGuest ? "grid-cols-3" : "grid-cols-4"}`,
-				children: (isGuest ? [
+				className: `fixed bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-[400px] lg:w-[30vw] lg:min-w-[340px] lg:max-w-[460px] rounded-full bg-white/65 backdrop-blur-xl backdrop-saturate-150 border border-white/80 ring-1 ring-blush-border/60 shadow-[0_14px_38px_-12px_rgba(38,24,30,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] p-1.5 grid gap-1 ${isGuest ? "grid-cols-4 md:grid-cols-3" : "grid-cols-5 md:grid-cols-4"}`,
+				children: [(isGuest ? [
 					[
 						"timeline",
 						"Linimasa",
@@ -65208,16 +65539,29 @@ function App() {
 						type: "button",
 						onClick: () => setActiveTab(tabKey),
 						"aria-current": isActive ? "page" : void 0,
-						className: `h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[10.5px] transition-all duration-200 ${isActive ? "bg-blush/85 text-blush-ink font-semibold shadow-[0_2px_10px_-4px_rgba(154,77,101,0.35),inset_0_1px_0_rgba(255,255,255,0.8)]" : "text-ink-muted hover:text-blush-ink hover:bg-white/50 font-medium"}`,
+						className: `h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[10.5px] transition-all duration-200 ${isActive ? "bg-blush/85 text-blush-ink font-semibold shadow-[0_2px_10px_-4px_rgba(154,77,101,0.35),inset_0_1px_0_rgba(255,255,255,0.8)]" : "text-ink-muted hover:text-blush-ink hover:bg-white/50 font-medium"}`,
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Icon, {
 							className: `w-[18px] h-[18px] transition-transform ${isActive ? "scale-105" : ""}`,
 							strokeWidth: isActive ? 2.2 : 1.85
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "leading-none",
+							className: "leading-none truncate max-w-full px-0.5",
 							children: label
 						})]
 					}, tabKey);
-				})
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					type: "button",
+					onClick: () => void signOut(auth),
+					"aria-label": "Keluar",
+					title: "Keluar",
+					className: "md:hidden h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[10.5px] font-medium text-ink-muted hover:text-danger hover:bg-danger-tint/70 transition-all duration-200",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(LogOut, {
+						className: "w-[18px] h-[18px]",
+						strokeWidth: 1.85
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "leading-none",
+						children: "Keluar"
+					})]
+				})]
 			}),
 			entryModal && /* @__PURE__ */ import_jsx_runtime.jsx(EntryModal, {
 				type: entryModal.type,

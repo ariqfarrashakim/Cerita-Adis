@@ -374,6 +374,16 @@ export function friendlyAuthError(err: unknown): string {
       return "Jendela login Google diblokir browser. Izinkan popup lalu coba lagi.";
     case "auth/popup-closed-by-user":
       return "Login dibatalkan sebelum selesai.";
+    case "auth/invalid-email":
+      return "Format email tidak valid.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Email atau password salah. Pastikan akun sudah aktif di Firebase.";
+    case "auth/operation-not-allowed":
+      return "Metode Email/Password belum diaktifkan di Firebase Console.";
+    case "auth/too-many-requests":
+      return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
     case "auth/network-request-failed":
       return "Koneksi internet terputus. Coba periksa jaringan lalu ulangi.";
     default:
